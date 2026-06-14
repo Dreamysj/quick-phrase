@@ -1,0 +1,22 @@
+# 构建产物
+build/
+cmake-build-*/
+out/
+
+# IDE
+.idea/
+.vscode/
+*.user
+*.suo
+
+# 依赖
+vcpkg_installed/
+packages/
+
+# 运行时产物
+*.log
+*.tmp
+
+# 操作系统
+.DS_Store
+Thumbs.db
