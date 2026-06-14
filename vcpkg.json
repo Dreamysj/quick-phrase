@@ -1,0 +1,15 @@
+{
+  "$schema": "https://raw.githubusercontent.com/microsoft/vcpkg/master/scripts/vcpkg.schema.json",
+  "name": "light-phrase",
+  "version": "0.1.0",
+  "description": "轻量常用语工具 - 全局热键呼出浮窗，一键输出预设常用语",
+  "dependencies": [
+    {
+      "name": "wxwidgets",
+      "default-features": false
+    },
+    "spdlog",
+    "nlohmann-json"
+  ],
+  "builtin-baseline": "fe1cde61e971d53c9687cf9a46308f8f55da19fa"
+}

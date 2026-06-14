@@ -1,0 +1,69 @@
+#pragma once
+
+#include <functional>
+#include <memory>
+
+#include <wx/gdicmn.h>  // wxPoint
+
+#include "ui/IUIController.h"
+#include "phrase/Models.h"
+
+namespace lp {
+
+class MainFrame;
+class TrayManager;
+class IPhraseStore;
+class IInputService;
+
+/// IUIController 实现
+/// 持有 MainFrame、TrayManager，协调 UI 与各服务
+class UIControllerImpl : public IUIController {
+public:
+    UIControllerImpl();
+    ~UIControllerImpl() override;
+
+    /// 依赖注入：设置 phrase store
+    void setPhraseStore(IPhraseStore* store) { phraseStore_ = store; }
+
+    /// 依赖注入：设置 input service
+    void setInputService(IInputService* service) { inputService_ = service; }
+
+    // ── IUIController 接口 ──
+    void showPopup() override;
+    void hidePopup() override;
+    void refreshGrid(const std::string& columnId) override;
+    void showTrayIcon() override;
+    void updateTrayStatus(bool enabled) override;
+
+    /// 设置"显示浮窗"回调（由 app 层调用，对接热键触发）
+    void setOnShowPopup(std::function<void()> callback) { onShowPopup_ = callback; }
+
+    /// 设置"退出应用"回调
+    void setOnExitApp(std::function<void()> callback) { onExitApp_ = callback; }
+
+    /// 设置"切换热键启用"回调
+    void setOnToggleHotkey(std::function<void()> callback) {
+        onToggleHotkey_ = callback;
+    }
+
+private:
+    void onCategorySelected_(const std::string& columnId);
+    void onAddCategory_();
+    void onPhraseClicked_(const std::string& phraseId);
+    void onPhraseRightClicked_(const std::string& phraseId, const wxPoint& pos);
+    void onViewPhrase_(const std::string& phraseId);
+    void onEditPhrase_(const std::string& phraseId);
+    void onDeletePhrase_(const std::string& phraseId);
+
+    MainFrame* mainFrame_ = nullptr;
+    TrayManager* trayManager_ = nullptr;
+
+    IPhraseStore* phraseStore_ = nullptr;
+    IInputService* inputService_ = nullptr;
+
+    std::function<void()> onShowPopup_;
+    std::function<void()> onExitApp_;
+    std::function<void()> onToggleHotkey_;
+};
+
+} // namespace lp

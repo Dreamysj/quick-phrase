@@ -506,14 +506,14 @@
 #define wxUSE_ARCHIVE_STREAMS     1
 
 // Set to 1 to compile wxZipInput/OutputStream classes.
-#define wxUSE_ZIPSTREAM     1
+#define wxUSE_ZIPSTREAM     0
 
 // Set to 1 to compile wxTarInput/OutputStream classes.
 #define wxUSE_TARSTREAM     1
 
 // Set to 1 to compile wxZlibInput/OutputStream classes. Also required by
 // wxUSE_LIBPNG
-#define wxUSE_ZLIB          1
+#define wxUSE_ZLIB          0
 
 // Set to 1 if liblzma is available to enable wxLZMA{Input,Output}Stream
 // classes.
@@ -632,7 +632,7 @@
 // Default is 1.
 //
 // Recommended setting: 1
-#define wxUSE_REGEX       1
+#define wxUSE_REGEX       0
 
 // wxSystemOptions class
 #define wxUSE_SYSTEM_OPTIONS 1
@@ -1032,7 +1032,7 @@
 // the GTK+ stock icons replaces it so it is normally not necessary.
 //
 // Recommended setting: 1 but can be turned off to reduce the library size.
-#define wxUSE_ARTPROVIDER_TANGO 1
+#define wxUSE_ARTPROVIDER_TANGO 0
 
 // Hotkey support (currently Windows and macOS only)
 #define wxUSE_HOTKEY 1
@@ -1423,7 +1423,7 @@
 
 // Set to 1 to compile in support for wxSVGFileDC, a wxDC subclass which allows
 // to create files in SVG (Scalable Vector Graphics) format.
-#define wxUSE_SVG 1
+#define wxUSE_SVG 0
 
 // Should wxDC provide SetTransformMatrix() and related methods?
 //
@@ -1452,16 +1452,16 @@
 #define wxUSE_IMAGE         1
 
 // Set to 1 for PNG format support (requires libpng). Also requires wxUSE_ZLIB.
-#define wxUSE_LIBPNG        1
+#define wxUSE_LIBPNG        0
 
 // Set to 1 for JPEG format support (requires libjpeg)
-#define wxUSE_LIBJPEG       1
+#define wxUSE_LIBJPEG       0
 
 // Set to 1 for TIFF format support (requires libtiff)
-#define wxUSE_LIBTIFF       1
+#define wxUSE_LIBTIFF       0
 
 // Set to 1 for SVG rasterizing support using nanosvg
-#define wxUSE_NANOSVG       1
+#define wxUSE_NANOSVG       0
 
 // Set to 1 to use external nanosvg library when wxUSE_NANOSVG is enabled
 #define wxUSE_NANOSVG_EXTERNAL 0
@@ -1495,7 +1495,7 @@
 #define wxUSE_PALETTE       1
 
 // Set to 1 for WebP format support (requires libwebp)
-#define wxUSE_LIBWEBP       1
+#define wxUSE_LIBWEBP       0
 
 // ----------------------------------------------------------------------------
 // wxUniversal-only options
