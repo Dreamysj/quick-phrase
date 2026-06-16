@@ -187,23 +187,26 @@ void UIControllerImpl::onPhraseClicked_(const std::string& phraseId) {
 
 void UIControllerImpl::onPhraseRightClicked_(const std::string& phraseId,
                                                const wxPoint& pos) {
-    spdlog::info("[UICtrl] right-click on phrase: {}", phraseId);
+    spdlog::info("[UICtrl] rightClick: phraseId='{}'", phraseId);
+
+    // 空 phraseId = 右键空分类 → 直接弹出编辑框新增常用语
+    if (phraseId.empty()) {
+        onAddPhraseToCurrentCategory_();
+        return;
+    }
 
     std::string phraseText;
     if (phraseStore_) {
         const auto columns = phraseStore_->getColumns();
         for (const auto& col : columns) {
             for (const auto& p : col.phrases_) {
-                if (p.id_ == phraseId) {
-                    phraseText = p.text_;
-                    break;
-                }
+                if (p.id_ == phraseId) { phraseText = p.text_; break; }
             }
             if (!phraseText.empty()) break;
         }
     }
 
-    spdlog::info("[UICtrl] showing context menu for phrase '{}'", phraseId);
+    spdlog::info("[UICtrl] showing context menu for '{}'", phraseId);
     ContextMenu::Show(mainFrame_, pos, phraseId, phraseText);
 }
 
@@ -256,6 +259,32 @@ void UIControllerImpl::onDeletePhrase_(const std::string& phraseId) {
         phraseStore_->deletePhrase(phraseId);
         refreshGrid(mainFrame_->selectedColumnId());
         spdlog::info("[UICtrl] phrase {} deleted", phraseId);
+    }
+}
+
+void UIControllerImpl::onAddPhraseToCurrentCategory_() {
+    spdlog::info("[UICtrl] addPhrase to current category");
+    if (!phraseStore_) return;
+
+    const std::string colId = mainFrame_->selectedColumnId();
+    // 检查是否达到上限（200 = kMaxPhrasesPerColumn）
+    const auto phrases = phraseStore_->getPhrases(colId);
+    if (phrases.size() >= 200) {
+        wxMessageBox(L"此分类已达到上限（200 条）",
+                     L"提示", wxOK | wxICON_WARNING, mainFrame_);
+        return;
+    }
+
+    EditDialog dlg(mainFrame_, "新增常用语", "");
+    if (dlg.ShowModal() == wxID_OK && dlg.isSaved()) {
+        Phrase p = phraseStore_->addPhrase(colId, dlg.getText());
+        if (p.id_.empty()) {
+            wxMessageBox(L"新增失败（文本为空或超过上限）",
+                         L"提示", wxOK | wxICON_WARNING, mainFrame_);
+            return;
+        }
+        refreshGrid(colId);
+        spdlog::info("[UICtrl] phrase added: id={}", p.id_);
     }
 }
 

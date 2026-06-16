@@ -6,9 +6,6 @@
 
 namespace lp {
 
-wxBEGIN_EVENT_TABLE(PhraseGridPanel, wxScrolledWindow)
-wxEND_EVENT_TABLE()
-
 PhraseGridPanel::PhraseGridPanel(wxWindow* parent, wxWindowID id)
     : wxScrolledWindow(parent, id, wxDefaultPosition, wxDefaultSize,
                        wxVSCROLL | wxTAB_TRAVERSAL) {
@@ -26,7 +23,7 @@ void PhraseGridPanel::clearGrid() {
 }
 
 void PhraseGridPanel::loadPhrases(const std::vector<Phrase>& phrases) {
-    spdlog::info("[PhraseGrid] loadPhrases: {} phrases", phrases.size());
+    spdlog::info("[PhraseGrid] loadPhrases: {}", phrases.size());
     Freeze();
     clearGrid();
 
@@ -37,23 +34,20 @@ void PhraseGridPanel::loadPhrases(const std::vector<Phrase>& phrases) {
         gridSizer_->Add(emptyText, 0, wxALIGN_CENTER | wxALL, 20);
         Thaw();
         Layout();
-        spdlog::info("[PhraseGrid] showing empty state");
         return;
     }
 
     for (const auto& phrase : phrases) {
-        const std::string displayText = truncateText_(phrase.text_);
-        // 关键修复：UTF-8 → wxString
-        wxString wxLabel = u8towx(displayText);
+        const std::string display = truncateText_(phrase.text_);
+        wxString wxLabel = u8towx(display);
 
         auto* btn = new wxButton(this, wxID_ANY, wxLabel,
                                  wxDefaultPosition,
                                  wxSize(kButtonWidth_, kButtonHeight_),
-                                 wxBU_LEFT);
-        // 关键修复：tooltip 也用 UTF-8
-        if (phrase.text_.size() > static_cast<size_t>(kMaxDisplayChars_)) {
-            btn->SetToolTip(u8towx(phrase.text_));
-        }
+                                 wxBU_LEFT | wxBU_EXACTFIT);
+
+        // tooltip 显示全文
+        btn->SetToolTip(u8towx(phrase.text_));
 
         gridSizer_->Add(btn, 0, wxEXPAND | wxALL, 2);
 
@@ -63,34 +57,36 @@ void PhraseGridPanel::loadPhrases(const std::vector<Phrase>& phrases) {
         buttons_.push_back(btn);
         phraseIds_.push_back(phrase.id_);
         phraseTexts_.push_back(phrase.text_);
+
+        spdlog::debug("[PhraseGrid] btn[{}]: label='{}', full='{}'",
+                      buttons_.size() - 1, display, phrase.text_);
     }
 
     recalcScroll_();
     Thaw();
     Layout();
-    spdlog::info("[PhraseGrid] loaded {} buttons", buttons_.size());
+    spdlog::info("[PhraseGrid] {} buttons rendered", buttons_.size());
 }
 
 void PhraseGridPanel::setOnPhraseClick(
-    std::function<void(const std::string&)> callback) {
-    onPhraseClick_ = std::move(callback);
-    spdlog::debug("[PhraseGrid] onPhraseClick set: {}", onPhraseClick_ ? "valid" : "NULL");
+    std::function<void(const std::string&)> cb) {
+    onPhraseClick_ = std::move(cb);
+    spdlog::debug("[PhraseGrid] onClick set: {}", onPhraseClick_ ? "YES" : "NO");
 }
 
 void PhraseGridPanel::setOnPhraseRightClick(
-    std::function<void(const std::string&, const wxPoint&)> callback) {
-    onPhraseRightClick_ = std::move(callback);
-    spdlog::debug("[PhraseGrid] onPhraseRightClick set: {}", onPhraseRightClick_ ? "valid" : "NULL");
+    std::function<void(const std::string&, const wxPoint&)> cb) {
+    onPhraseRightClick_ = std::move(cb);
+    spdlog::debug("[PhraseGrid] onRightClick set: {}", onPhraseRightClick_ ? "YES" : "NO");
 }
 
 void PhraseGridPanel::onButtonClick_(wxCommandEvent& event) {
     for (size_t i = 0; i < buttons_.size(); ++i) {
         if (buttons_[i]->GetId() == event.GetId()) {
-            spdlog::info("[PhraseGrid] button clicked: id={}", phraseIds_[i]);
+            spdlog::info("[PhraseGrid] click: id={}, text='{}'",
+                         phraseIds_[i], phraseTexts_[i]);
             if (onPhraseClick_) {
                 onPhraseClick_(phraseIds_[i]);
-            } else {
-                spdlog::warn("[PhraseGrid] onPhraseClick callback is NULL!");
             }
             return;
         }
@@ -100,12 +96,10 @@ void PhraseGridPanel::onButtonClick_(wxCommandEvent& event) {
 void PhraseGridPanel::onButtonRightClick_(wxMouseEvent& event) {
     for (size_t i = 0; i < buttons_.size(); ++i) {
         if (buttons_[i]->GetId() == event.GetId()) {
-            spdlog::info("[PhraseGrid] button right-click: id={}", phraseIds_[i]);
+            spdlog::info("[PhraseGrid] rightClick: id={}", phraseIds_[i]);
             if (onPhraseRightClick_) {
                 onPhraseRightClick_(phraseIds_[i],
-                                    buttons_[i]->ClientToScreen(event.GetPosition()));
-            } else {
-                spdlog::warn("[PhraseGrid] onPhraseRightClick callback is NULL!");
+                    buttons_[i]->ClientToScreen(event.GetPosition()));
             }
             return;
         }
@@ -113,11 +107,33 @@ void PhraseGridPanel::onButtonRightClick_(wxMouseEvent& event) {
     event.Skip();
 }
 
+// ═══════════════════════════════════════════
+// UTF-8 安全截断：按 code point 数截断，不切割多字节字符
+// ═══════════════════════════════════════════
+
 std::string PhraseGridPanel::truncateText_(const std::string& text) {
-    if (text.size() <= static_cast<size_t>(kMaxDisplayChars_)) {
-        return text;
+    int charCount = 0;
+    size_t bytePos = 0;
+    const size_t len = text.size();
+
+    while (bytePos < len && charCount < kMaxDisplayChars_) {
+        const unsigned char c = static_cast<unsigned char>(text[bytePos]);
+        if (c < 0x80) {
+            bytePos += 1;        // ASCII
+        } else if (c < 0xE0) {
+            bytePos += 2;        // 2-byte UTF-8
+        } else if (c < 0xF0) {
+            bytePos += 3;        // 3-byte UTF-8 (CJK)
+        } else {
+            bytePos += 4;        // 4-byte UTF-8
+        }
+        ++charCount;
     }
-    return text.substr(0, kMaxDisplayChars_ - 1) + "\xe2\x80\xa6"; // UTF-8 ellipsis …
+
+    if (bytePos >= len) {
+        return text;  // 文本不超过 kMaxDisplayChars_ 字符
+    }
+    return text.substr(0, bytePos) + "\xe2\x80\xa6";  // UTF-8 "…"
 }
 
 void PhraseGridPanel::recalcScroll_() {

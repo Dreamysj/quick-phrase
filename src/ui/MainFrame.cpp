@@ -8,13 +8,6 @@
 
 namespace lp {
 
-wxBEGIN_EVENT_TABLE(MainFrame, wxFrame)
-    EVT_ACTIVATE(MainFrame::onActivate_)
-    EVT_LEFT_DOWN(MainFrame::onMouseLeftDown_)
-    EVT_MOTION(MainFrame::onMouseMotion_)
-    EVT_LEFT_UP(MainFrame::onMouseLeftUp_)
-wxEND_EVENT_TABLE()
-
 MainFrame::MainFrame()
     : wxFrame(nullptr, wxID_ANY, wxString(),
               wxDefaultPosition,
@@ -30,26 +23,31 @@ void MainFrame::buildUI_() {
     mainPanel_->SetBackgroundColour(
         wxSystemSettings::GetColour(wxSYS_COLOUR_BTNFACE));
 
+    // 拖动：绑定在 panel 上（panel 覆盖整个 frame 客户区）
+    mainPanel_->Bind(wxEVT_LEFT_DOWN, &MainFrame::onPanelMouseDown_, this);
+    mainPanel_->Bind(wxEVT_MOTION, &MainFrame::onPanelMouseMove_, this);
+    mainPanel_->Bind(wxEVT_LEFT_UP, &MainFrame::onPanelMouseUp_, this);
+
     auto* mainSizer = new wxBoxSizer(wxVERTICAL);
 
     // 顶栏：分类标签
     categorySizer_ = new wxBoxSizer(wxHORIZONTAL);
     mainSizer->Add(categorySizer_, 0, wxEXPAND | wxALL, 4);
 
-    // "+" 新增分类按钮
+    // "+" 按钮
     addCategoryBtn_ = new wxButton(mainPanel_, wxID_ANY, L"+",
                                     wxDefaultPosition, wxSize(32, 28));
     addCategoryBtn_->SetToolTip(L"新增分类（最多 10 个）");
     addCategoryBtn_->Bind(wxEVT_BUTTON, &MainFrame::onAddCategory_, this);
     categorySizer_->Add(addCategoryBtn_, 0, wxALIGN_CENTER_VERTICAL | wxLEFT, 4);
 
-    // 主体：网格面板
+    // 主体：网格面板 — 右键新增常用语
     phraseGrid_ = new PhraseGridPanel(mainPanel_);
+    phraseGrid_->Bind(wxEVT_RIGHT_UP, &MainFrame::onGridRightClick_, this);
     mainSizer->Add(phraseGrid_, 1, wxEXPAND | wxALL, 4);
 
     mainPanel_->SetSizer(mainSizer);
 
-    // 让 panel 填满 frame 客户区
     auto* frameSizer = new wxBoxSizer(wxVERTICAL);
     frameSizer->Add(mainPanel_, 1, wxEXPAND);
     SetSizer(frameSizer);
@@ -58,7 +56,7 @@ void MainFrame::buildUI_() {
 
 void MainFrame::loadCategories(const std::vector<Column>& columns,
                                 const std::string& selectedColumnId) {
-    spdlog::info("[MainFrame] loadCategories: {} columns, selected='{}'",
+    spdlog::info("[MainFrame] loadCategories: {} columns, sel='{}'",
                  columns.size(), selectedColumnId);
     rebuildCategoryTabs_(columns);
 
@@ -68,7 +66,6 @@ void MainFrame::loadCategories(const std::vector<Column>& columns,
         selectedColumnId_ = columns[0].id_;
     }
 
-    // 高亮当前选中分类
     for (size_t i = 0; i < categoryIds_.size(); ++i) {
         if (i < categorySizer_->GetItemCount()) {
             auto* item = categorySizer_->GetItem(i);
@@ -97,7 +94,6 @@ void MainFrame::rebuildCategoryTabs_(const std::vector<Column>& columns) {
     }
 
     for (const auto& col : columns) {
-        // 关键修复：UTF-8 → wxString
         wxString label = u8towx(col.name_);
         auto* btn = new wxToggleButton(mainPanel_, wxID_ANY, label,
                                         wxDefaultPosition, wxSize(80, 28));
@@ -105,14 +101,12 @@ void MainFrame::rebuildCategoryTabs_(const std::vector<Column>& columns) {
         categorySizer_->Insert(categorySizer_->GetItemCount() - 1, btn,
                                0, wxALIGN_CENTER_VERTICAL | wxRIGHT, 2);
         categoryIds_.push_back(col.id_);
-        spdlog::debug("[MainFrame] tab created: id={}, name='{}'", col.id_, col.name_);
     }
-
     categorySizer_->Layout();
 }
 
 void MainFrame::loadPhrases(const std::vector<Phrase>& phrases) {
-    spdlog::info("[MainFrame] loadPhrases: {} phrases", phrases.size());
+    spdlog::info("[MainFrame] loadPhrases: {} items", phrases.size());
     phraseGrid_->loadPhrases(phrases);
 }
 
@@ -128,13 +122,13 @@ void MainFrame::setOnAddCategory(std::function<void()> cb) {
 void MainFrame::setOnPhraseClick(
     std::function<void(const std::string&)> cb) {
     onPhraseClick_ = cb;
-    phraseGrid_->setOnPhraseClick(cb);  // 修复：传递副本，不用 move
+    phraseGrid_->setOnPhraseClick(cb);
 }
 
 void MainFrame::setOnPhraseRightClick(
     std::function<void(const std::string&, const wxPoint&)> cb) {
     onPhraseRightClick_ = cb;
-    phraseGrid_->setOnPhraseRightClick(cb);  // 修复：传递副本，不用 move
+    phraseGrid_->setOnPhraseRightClick(cb);
 }
 
 void MainFrame::showAtCenter() {
@@ -150,7 +144,7 @@ void MainFrame::showAtCenter() {
     lastPosition_ = GetPosition();
     Show(true);
     Raise();
-    spdlog::info("[MainFrame] visible at ({}, {}), size {}x{}", x, y, size.x, size.y);
+    spdlog::info("[MainFrame] visible at ({},{}), {}x{}", x, y, size.x, size.y);
 }
 
 void MainFrame::showAtLastPosition() {
@@ -162,7 +156,6 @@ void MainFrame::showAtLastPosition() {
     }
     Show(true);
     Raise();
-    spdlog::info("[MainFrame] visible at last position");
 }
 
 void MainFrame::onCategoryButton_(wxCommandEvent& event) {
@@ -172,10 +165,8 @@ void MainFrame::onCategoryButton_(wxCommandEvent& event) {
             if (item && item->IsWindow()
                 && item->GetWindow()->GetId() == event.GetId()) {
                 selectedColumnId_ = categoryIds_[i];
-                spdlog::info("[MainFrame] category selected: {}", selectedColumnId_);
-                if (onCategorySelected_) {
-                    onCategorySelected_(selectedColumnId_);
-                }
+                spdlog::info("[MainFrame] category: {}", selectedColumnId_);
+                if (onCategorySelected_) onCategorySelected_(selectedColumnId_);
                 return;
             }
         }
@@ -183,42 +174,45 @@ void MainFrame::onCategoryButton_(wxCommandEvent& event) {
 }
 
 void MainFrame::onAddCategory_(wxCommandEvent& /*event*/) {
-    spdlog::info("[MainFrame] addCategory button clicked");
-    if (onAddCategoryCallback_) {
-        onAddCategoryCallback_();
-    } else {
-        spdlog::warn("[MainFrame] onAddCategory callback is empty!");
-    }
+    spdlog::info("[MainFrame] addCategory clicked");
+    if (onAddCategoryCallback_) onAddCategoryCallback_();
 }
 
-void MainFrame::onActivate_(wxActivateEvent& event) {
-    spdlog::debug("[MainFrame] activate: {}", event.GetActive());
-    if (!event.GetActive()) {
-        spdlog::info("[MainFrame] deactivated -> hiding");
-        Hide();
-    }
-    event.Skip();
-}
+// ═══════════════════════════════════════════
+// 拖动实现（挂在 mainPanel_ 上）
+// ═══════════════════════════════════════════
 
-void MainFrame::onMouseLeftDown_(wxMouseEvent& event) {
+void MainFrame::onPanelMouseDown_(wxMouseEvent& event) {
     dragging_ = true;
     dragStart_ = ClientToScreen(event.GetPosition());
-    CaptureMouse();
+    mainPanel_->CaptureMouse();
 }
 
-void MainFrame::onMouseMotion_(wxMouseEvent& event) {
+void MainFrame::onPanelMouseMove_(wxMouseEvent& event) {
     if (!dragging_) return;
     const wxPoint current = ClientToScreen(event.GetPosition());
-    const wxPoint delta = current - dragStart_;
-    SetPosition(GetPosition() + delta);
+    SetPosition(GetPosition() + (current - dragStart_));
     dragStart_ = current;
     lastPosition_ = GetPosition();
 }
 
-void MainFrame::onMouseLeftUp_(wxMouseEvent& /*event*/) {
+void MainFrame::onPanelMouseUp_(wxMouseEvent& /*event*/) {
     if (dragging_) {
         dragging_ = false;
-        if (HasCapture()) ReleaseMouse();
+        if (mainPanel_->HasCapture()) mainPanel_->ReleaseMouse();
+    }
+}
+
+// ═══════════════════════════════════════════
+// 空分类右键 → 新增常用语
+// ═══════════════════════════════════════════
+
+void MainFrame::onGridRightClick_(wxMouseEvent& event) {
+    spdlog::info("[MainFrame] grid right-click at ({},{})",
+                 event.GetX(), event.GetY());
+    // 委托给 PhraseGrid 的回调
+    if (onPhraseRightClick_) {
+        onPhraseRightClick_("", wxPoint(-1, -1)); // 空 id 表示新增
     }
 }
 

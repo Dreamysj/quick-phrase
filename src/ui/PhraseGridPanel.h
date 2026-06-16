@@ -57,8 +57,6 @@ private:
     static constexpr int kButtonWidth_ = 110;
     static constexpr int kButtonHeight_ = 32;
     static constexpr int kMaxDisplayChars_ = 15;
-
-    wxDECLARE_EVENT_TABLE();
 };
 
 } // namespace lp

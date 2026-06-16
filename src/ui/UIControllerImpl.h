@@ -54,6 +54,7 @@ private:
     void onViewPhrase_(const std::string& phraseId);
     void onEditPhrase_(const std::string& phraseId);
     void onDeletePhrase_(const std::string& phraseId);
+    void onAddPhraseToCurrentCategory_();
 
     MainFrame* mainFrame_ = nullptr;
     TrayManager* trayManager_ = nullptr;

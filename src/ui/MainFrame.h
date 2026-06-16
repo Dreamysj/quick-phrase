@@ -15,8 +15,7 @@ namespace lp {
 
 class PhraseGridPanel;
 
-/// 浮窗主窗口 — 无边框弹窗
-/// 布局：顶栏(分类标签+新增)+主体(短语网格)
+/// 浮窗主窗口 — 无边框弹窗，通过热键切换显示/隐藏
 class MainFrame : public wxFrame {
 public:
     MainFrame();
@@ -27,14 +26,12 @@ public:
 
     const std::string& selectedColumnId() const { return selectedColumnId_; }
 
-    // 回调
     void setOnCategorySelected(std::function<void(const std::string&)> cb);
     void setOnAddCategory(std::function<void()> cb);
     void setOnPhraseClick(std::function<void(const std::string&)> cb);
     void setOnPhraseRightClick(
         std::function<void(const std::string&, const wxPoint&)> cb);
 
-    // 窗口控制
     void showAtCenter();
     void showAtLastPosition();
 
@@ -43,13 +40,13 @@ private:
     void onCategoryButton_(wxCommandEvent& event);
     void onAddCategory_(wxCommandEvent& event);
 
-    // 焦点：用 ACTIVATE 替代 KILL_FOCUS
-    void onActivate_(wxActivateEvent& event);
+    // 拖动 — 挂载在 mainPanel_ 上
+    void onPanelMouseDown_(wxMouseEvent& event);
+    void onPanelMouseMove_(wxMouseEvent& event);
+    void onPanelMouseUp_(wxMouseEvent& event);
 
-    // 拖动
-    void onMouseLeftDown_(wxMouseEvent& event);
-    void onMouseMotion_(wxMouseEvent& event);
-    void onMouseLeftUp_(wxMouseEvent& event);
+    // 右键新增常用语 — 挂载在 phraseGrid_ 上
+    void onGridRightClick_(wxMouseEvent& event);
 
     void rebuildCategoryTabs_(const std::vector<Column>& columns);
 
@@ -74,8 +71,6 @@ private:
 
     static constexpr int kDefaultWidth_ = 480;
     static constexpr int kDefaultHeight_ = 400;
-
-    wxDECLARE_EVENT_TABLE();
 };
 
 } // namespace lp
