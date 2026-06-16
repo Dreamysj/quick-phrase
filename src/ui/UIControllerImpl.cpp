@@ -3,6 +3,7 @@
 #include "ui/TrayManager.h"
 #include "ui/ContextMenu.h"
 #include "ui/EditDialog.h"
+#include "ui/wx_encoding.h"
 #include "phrase/IPhraseStore.h"
 #include "input/IInputService.h"
 
@@ -16,17 +17,16 @@ UIControllerImpl::UIControllerImpl() {
     mainFrame_ = new MainFrame();
     trayManager_ = new TrayManager();
 
-    // 设置 ContextMenu 全局回调
     ContextMenu::setOnView([this](const std::string& id) { onViewPhrase_(id); });
     ContextMenu::setOnEdit([this](const std::string& id) { onEditPhrase_(id); });
     ContextMenu::setOnDelete([this](const std::string& id) { onDeletePhrase_(id); });
 
-    spdlog::info("UIControllerImpl created");
+    spdlog::info("[UICtrl] created");
 }
 
 UIControllerImpl::~UIControllerImpl() {
     delete trayManager_;
-    spdlog::info("UIControllerImpl destroyed");
+    spdlog::info("[UICtrl] destroyed");
 }
 
 // ═══════════════════════════════════════════
@@ -34,19 +34,26 @@ UIControllerImpl::~UIControllerImpl() {
 // ═══════════════════════════════════════════
 
 void UIControllerImpl::showPopup() {
+    spdlog::info("[UICtrl] showPopup START");
     if (!phraseStore_) {
-        spdlog::error("showPopup: phraseStore not set");
+        spdlog::error("[UICtrl] phraseStore is NULL");
         return;
     }
 
     const auto columns = phraseStore_->getColumns();
+    spdlog::info("[UICtrl] {} columns loaded", columns.size());
+    for (const auto& c : columns) {
+        spdlog::debug("[UICtrl]   col: id={}, name='{}', phrases={}",
+                      c.id_, c.name_, c.phrases_.size());
+    }
+
     const auto& colId = mainFrame_->selectedColumnId();
     const std::string targetColId = (!colId.empty()) ? colId :
         (!columns.empty() ? columns[0].id_ : "");
 
     mainFrame_->loadCategories(columns, targetColId);
 
-    // 回调绑定（每次 showPopup 重新绑定，避免悬空引用）
+    // 回调绑定
     mainFrame_->setOnCategorySelected(
         [this](const std::string& id) { onCategorySelected_(id); });
     mainFrame_->setOnAddCategory([this]() { onAddCategory_(); });
@@ -59,15 +66,20 @@ void UIControllerImpl::showPopup() {
 
     refreshGrid(targetColId);
     mainFrame_->showAtCenter();
+    spdlog::info("[UICtrl] showPopup DONE");
 }
 
 void UIControllerImpl::hidePopup() {
+    spdlog::info("[UICtrl] hidePopup");
     mainFrame_->Hide();
 }
 
 void UIControllerImpl::refreshGrid(const std::string& columnId) {
     if (!phraseStore_) return;
+    spdlog::info("[UICtrl] refreshGrid: columnId='{}'", columnId);
     const auto phrases = phraseStore_->getPhrases(columnId);
+    spdlog::info("[UICtrl] refreshGrid: {} phrases for column '{}'",
+                 phrases.size(), columnId);
     mainFrame_->loadPhrases(phrases);
 }
 
@@ -81,6 +93,7 @@ void UIControllerImpl::showTrayIcon() {
     trayManager_->setOnToggleHotkeyCallback([this]() {
         if (onToggleHotkey_) onToggleHotkey_();
     });
+    spdlog::info("[UICtrl] tray icon shown");
 }
 
 void UIControllerImpl::updateTrayStatus(bool enabled) {
@@ -93,17 +106,30 @@ void UIControllerImpl::updateTrayStatus(bool enabled) {
 // ═══════════════════════════════════════════
 
 void UIControllerImpl::onCategorySelected_(const std::string& columnId) {
+    spdlog::info("[UICtrl] category selected: {}", columnId);
     refreshGrid(columnId);
 }
 
 void UIControllerImpl::onAddCategory_() {
-    if (!phraseStore_) return;
+    spdlog::info("[UICtrl] onAddCategory START");
+    if (!phraseStore_) {
+        spdlog::error("[UICtrl] phraseStore is NULL in onAddCategory");
+        return;
+    }
 
-    wxTextEntryDialog dlg(mainFrame_, L"请输入新分类名称（最多 20 字符）：",
-                          L"新增分类");
-    if (dlg.ShowModal() != wxID_OK) return;
+    wxTextEntryDialog dlg(mainFrame_,
+        L"请输入新分类名称（最多 20 字符）：", L"新增分类");
 
-    const std::string name = dlg.GetValue().Trim().ToStdString();
+    spdlog::info("[UICtrl] showing TextEntryDialog...");
+    if (dlg.ShowModal() != wxID_OK) {
+        spdlog::info("[UICtrl] TextEntryDialog cancelled");
+        return;
+    }
+
+    // 关键修复：wxString → UTF-8
+    const std::string name = wx2u8(dlg.GetValue().Trim());
+    spdlog::info("[UICtrl] addCategory name='{}' ({} chars)", name, name.size());
+
     if (name.empty()) {
         wxMessageBox(L"分类名不能为空", L"提示", wxOK | wxICON_WARNING);
         return;
@@ -117,14 +143,17 @@ void UIControllerImpl::onAddCategory_() {
     if (col.id_.empty()) {
         wxMessageBox(L"无法新增分类（已达到上限 10 个）",
                      L"提示", wxOK | wxICON_WARNING);
+        spdlog::warn("[UICtrl] addColumn failed (limit reached?)");
         return;
     }
 
-    // 刷新浮窗显示
+    spdlog::info("[UICtrl] column added: id={}, name='{}'", col.id_, col.name_);
+
+    // 刷新浮窗
     const auto columns = phraseStore_->getColumns();
     mainFrame_->loadCategories(columns, col.id_);
     refreshGrid(col.id_);
-    spdlog::info("Added category: {}", name);
+    spdlog::info("[UICtrl] onAddCategory DONE");
 }
 
 // ═══════════════════════════════════════════
@@ -132,19 +161,24 @@ void UIControllerImpl::onAddCategory_() {
 // ═══════════════════════════════════════════
 
 void UIControllerImpl::onPhraseClicked_(const std::string& phraseId) {
-    if (!phraseStore_ || !inputService_) return;
+    spdlog::info("[UICtrl] phrase clicked: id={}", phraseId);
+    if (!phraseStore_ || !inputService_) {
+        spdlog::error("[UICtrl] phraseStore or inputService is NULL");
+        return;
+    }
 
     const auto columns = phraseStore_->getColumns();
     for (const auto& col : columns) {
         for (const auto& p : col.phrases_) {
             if (p.id_ == phraseId) {
+                spdlog::info("[UICtrl] sending text: {} chars", p.text_.size());
                 inputService_->sendText(p.text_);
                 hidePopup();
                 return;
             }
         }
     }
-    spdlog::warn("Phrase not found: {}", phraseId);
+    spdlog::warn("[UICtrl] phrase not found: {}", phraseId);
 }
 
 // ═══════════════════════════════════════════
@@ -153,7 +187,8 @@ void UIControllerImpl::onPhraseClicked_(const std::string& phraseId) {
 
 void UIControllerImpl::onPhraseRightClicked_(const std::string& phraseId,
                                                const wxPoint& pos) {
-    // 查找短语文本用于查看/编辑
+    spdlog::info("[UICtrl] right-click on phrase: {}", phraseId);
+
     std::string phraseText;
     if (phraseStore_) {
         const auto columns = phraseStore_->getColumns();
@@ -168,50 +203,49 @@ void UIControllerImpl::onPhraseRightClicked_(const std::string& phraseId,
         }
     }
 
+    spdlog::info("[UICtrl] showing context menu for phrase '{}'", phraseId);
     ContextMenu::Show(mainFrame_, pos, phraseId, phraseText);
 }
 
 void UIControllerImpl::onViewPhrase_(const std::string& phraseId) {
-    // 查找并显示完整文本
     std::string text;
     if (phraseStore_) {
         const auto columns = phraseStore_->getColumns();
         for (const auto& col : columns) {
             for (const auto& p : col.phrases_) {
-                if (p.id_ == phraseId) {
-                    text = p.text_;
-                    break;
-                }
+                if (p.id_ == phraseId) { text = p.text_; break; }
             }
         }
     }
-    wxMessageBox(text, L"查看全部文字", wxOK | wxCENTRE, mainFrame_);
+
+    // wxMessageBox 需要 wxString
+    wxMessageBox(u8towx(text), L"查看全部文字",
+                 wxOK | wxCENTRE, mainFrame_);
 }
 
 void UIControllerImpl::onEditPhrase_(const std::string& phraseId) {
+    spdlog::info("[UICtrl] edit phrase: {}", phraseId);
     if (!phraseStore_) return;
 
-    // 查找原文
     std::string originalText;
     const auto columns = phraseStore_->getColumns();
     for (const auto& col : columns) {
         for (const auto& p : col.phrases_) {
-            if (p.id_ == phraseId) {
-                originalText = p.text_;
-                break;
-            }
+            if (p.id_ == phraseId) { originalText = p.text_; break; }
         }
     }
 
     EditDialog dlg(mainFrame_, "Edit Phrase", originalText);
     if (dlg.ShowModal() == wxID_OK && dlg.isSaved()) {
+        // getText() 返回 UTF-8
         phraseStore_->updatePhrase(phraseId, dlg.getText());
         refreshGrid(mainFrame_->selectedColumnId());
-        spdlog::info("Phrase {} edited", phraseId);
+        spdlog::info("[UICtrl] phrase {} updated", phraseId);
     }
 }
 
 void UIControllerImpl::onDeletePhrase_(const std::string& phraseId) {
+    spdlog::info("[UICtrl] delete phrase: {}", phraseId);
     if (!phraseStore_) return;
 
     const int answer = wxMessageBox(
@@ -221,7 +255,7 @@ void UIControllerImpl::onDeletePhrase_(const std::string& phraseId) {
     if (answer == wxYES) {
         phraseStore_->deletePhrase(phraseId);
         refreshGrid(mainFrame_->selectedColumnId());
-        spdlog::info("Phrase {} deleted", phraseId);
+        spdlog::info("[UICtrl] phrase {} deleted", phraseId);
     }
 }
 
