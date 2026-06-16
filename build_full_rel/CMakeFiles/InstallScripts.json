@@ -1,0 +1,10 @@
+{
+	"InstallScripts" : 
+	[
+		"E:/VibeCoding/quick-phrase/build_full_rel/cmake_install.cmake",
+		"E:/VibeCoding/quick-phrase/build_full_rel/spdlog/cmake_install.cmake",
+		"E:/VibeCoding/quick-phrase/build_full_rel/catch2/cmake_install.cmake",
+		"E:/VibeCoding/quick-phrase/build_full_rel/catch2/src/cmake_install.cmake"
+	],
+	"Parallel" : false
+}

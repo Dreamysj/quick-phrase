@@ -15,62 +15,58 @@ namespace lp {
 
 class PhraseGridPanel;
 
-/// 浮窗主窗口
-/// 无边框弹窗（FRAME_NO_TASKBAR | BORDER_NONE），失焦自动关闭
-/// 布局：顶栏（分类标签 + 新增按钮）+ 主体（PhraseGridPanel）+ 底栏（搜索框 P1）
+/// 浮窗主窗口 — 无边框弹窗
+/// 布局：顶栏(分类标签+新增)+主体(短语网格)
 class MainFrame : public wxFrame {
 public:
     MainFrame();
 
-    /// 加载分类列表并重建标签栏
     void loadCategories(const std::vector<Column>& columns,
                         const std::string& selectedColumnId = "");
-
-    /// 加载指定分类的常用语到网格
     void loadPhrases(const std::vector<Phrase>& phrases);
 
-    /// 获取当前选中的分类 ID
     const std::string& selectedColumnId() const { return selectedColumnId_; }
 
-    // ── 回调设置 ──
-    void setOnCategorySelected(std::function<void(const std::string&)> callback);
-    void setOnAddCategory(std::function<void()> callback);
-    void setOnPhraseClick(std::function<void(const std::string&)> callback);
+    // 回调
+    void setOnCategorySelected(std::function<void(const std::string&)> cb);
+    void setOnAddCategory(std::function<void()> cb);
+    void setOnPhraseClick(std::function<void(const std::string&)> cb);
     void setOnPhraseRightClick(
-        std::function<void(const std::string&, const wxPoint&)> callback);
+        std::function<void(const std::string&, const wxPoint&)> cb);
 
-    // ── 窗口控制 ──
+    // 窗口控制
     void showAtCenter();
     void showAtLastPosition();
 
 private:
-    /// 构建 UI 控件
     void buildUI_();
-
-    /// 分类标签点击
     void onCategoryButton_(wxCommandEvent& event);
-
-    /// 新增分类按钮点击
     void onAddCategory_(wxCommandEvent& event);
 
-    /// 失焦事件
-    void onKillFocus_(wxFocusEvent& event);
+    // 焦点：用 ACTIVATE 替代 KILL_FOCUS
+    void onActivate_(wxActivateEvent& event);
 
-    /// 清除并重建分类标签
+    // 拖动
+    void onMouseLeftDown_(wxMouseEvent& event);
+    void onMouseMotion_(wxMouseEvent& event);
+    void onMouseLeftUp_(wxMouseEvent& event);
+
     void rebuildCategoryTabs_(const std::vector<Column>& columns);
 
-    // ── 控件 ──
+    // 控件
     wxPanel* mainPanel_ = nullptr;
     wxBoxSizer* categorySizer_ = nullptr;
     PhraseGridPanel* phraseGrid_ = nullptr;
     wxButton* addCategoryBtn_ = nullptr;
 
-    // ── 状态 ──
+    // 状态
     std::vector<std::string> categoryIds_;
     std::string selectedColumnId_;
     wxPoint lastPosition_;
+    bool dragging_ = false;
+    wxPoint dragStart_;
 
-    // ── 回调 ──
+    // 回调
     std::function<void(const std::string&)> onCategorySelected_;
     std::function<void()> onAddCategoryCallback_;
     std::function<void(const std::string&)> onPhraseClick_;

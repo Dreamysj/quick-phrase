@@ -1,5 +1,6 @@
 #include "ui/PhraseGridPanel.h"
 
+#include <wx/stattext.h>
 #include <spdlog/spdlog.h>
 
 namespace lp {
@@ -18,18 +19,27 @@ PhraseGridPanel::PhraseGridPanel(wxWindow* parent, wxWindowID id)
 }
 
 void PhraseGridPanel::clearGrid() {
-    // 销毁所有按钮
-    for (auto* btn : buttons_) {
-        btn->Destroy();
-    }
+    // 销毁所有子控件（按钮 + 空状态文本等）
+    DestroyChildren();
     buttons_.clear();
     phraseIds_.clear();
     phraseTexts_.clear();
 }
 
 void PhraseGridPanel::loadPhrases(const std::vector<Phrase>& phrases) {
-    Freeze(); // 减少闪烁
+    Freeze();
     clearGrid();
+
+    // 空状态提示
+    if (phrases.empty()) {
+        auto* emptyText = new wxStaticText(this, wxID_ANY,
+            L"此分类暂无常用语\n右键点击可新增");
+        emptyText->SetForegroundColour(wxColour(128, 128, 128));
+        gridSizer_->Add(emptyText, 0, wxALIGN_CENTER | wxALL, 20);
+        Thaw();
+        Layout();
+        return;
+    }
 
     for (const auto& phrase : phrases) {
         const std::string displayText = truncateText_(phrase.text_);

@@ -8,7 +8,10 @@
 namespace lp {
 
 wxBEGIN_EVENT_TABLE(MainFrame, wxFrame)
-    EVT_KILL_FOCUS(MainFrame::onKillFocus_)
+    EVT_ACTIVATE(MainFrame::onActivate_)
+    EVT_LEFT_DOWN(MainFrame::onMouseLeftDown_)
+    EVT_MOTION(MainFrame::onMouseMotion_)
+    EVT_LEFT_UP(MainFrame::onMouseLeftUp_)
 wxEND_EVENT_TABLE()
 
 MainFrame::MainFrame()
@@ -17,6 +20,7 @@ MainFrame::MainFrame()
               wxSize(kDefaultWidth_, kDefaultHeight_),
               wxFRAME_NO_TASKBAR | wxBORDER_NONE | wxSTAY_ON_TOP) {
     buildUI_();
+    lastPosition_ = wxDefaultPosition;
     spdlog::info("MainFrame created");
 }
 
@@ -26,7 +30,8 @@ MainFrame::MainFrame()
 
 void MainFrame::buildUI_() {
     mainPanel_ = new wxPanel(this, wxID_ANY);
-    mainPanel_->SetBackgroundColour(wxSystemSettings::GetColour(wxSYS_COLOUR_BTNFACE));
+    mainPanel_->SetBackgroundColour(
+        wxSystemSettings::GetColour(wxSYS_COLOUR_BTNFACE));
 
     auto* mainSizer = new wxBoxSizer(wxVERTICAL);
 
@@ -46,6 +51,11 @@ void MainFrame::buildUI_() {
     mainSizer->Add(phraseGrid_, 1, wxEXPAND | wxALL, 4);
 
     mainPanel_->SetSizer(mainSizer);
+
+    // 关键：让 panel 填满 frame 客户区
+    auto* frameSizer = new wxBoxSizer(wxVERTICAL);
+    frameSizer->Add(mainPanel_, 1, wxEXPAND);
+    SetSizer(frameSizer);
 }
 
 // ═══════════════════════════════════════════
@@ -62,7 +72,7 @@ void MainFrame::loadCategories(const std::vector<Column>& columns,
         selectedColumnId_ = columns[0].id_;
     }
 
-    // 高亮当前选中的分类
+    // 高亮当前选中分类
     for (size_t i = 0; i < categoryIds_.size(); ++i) {
         if (i < categorySizer_->GetItemCount()) {
             auto* item = categorySizer_->GetItem(i);
@@ -74,10 +84,12 @@ void MainFrame::loadCategories(const std::vector<Column>& columns,
             }
         }
     }
+
+    Layout();
+    Refresh();
 }
 
 void MainFrame::rebuildCategoryTabs_(const std::vector<Column>& columns) {
-    // 清除现有标签（保留 addCategoryBtn_）
     categoryIds_.clear();
     wxSizerItemList& items = categorySizer_->GetChildren();
     for (size_t i = items.size(); i > 0; --i) {
@@ -89,8 +101,7 @@ void MainFrame::rebuildCategoryTabs_(const std::vector<Column>& columns) {
 
     for (const auto& col : columns) {
         auto* btn = new wxToggleButton(mainPanel_, wxID_ANY, col.name_,
-                                        wxDefaultPosition, wxDefaultSize);
-        btn->SetMinSize(wxSize(80, 28));
+                                        wxDefaultPosition, wxSize(80, 28));
         btn->Bind(wxEVT_TOGGLEBUTTON, &MainFrame::onCategoryButton_, this);
         categorySizer_->Insert(categorySizer_->GetItemCount() - 1, btn,
                                0, wxALIGN_CENTER_VERTICAL | wxRIGHT, 2);
@@ -113,41 +124,43 @@ void MainFrame::loadPhrases(const std::vector<Phrase>& phrases) {
 // ═══════════════════════════════════════════
 
 void MainFrame::setOnCategorySelected(
-    std::function<void(const std::string&)> callback) {
-    onCategorySelected_ = std::move(callback);
+    std::function<void(const std::string&)> cb) {
+    onCategorySelected_ = std::move(cb);
 }
 
-void MainFrame::setOnAddCategory(std::function<void()> callback) {
-    onAddCategoryCallback_ = std::move(callback);
+void MainFrame::setOnAddCategory(std::function<void()> cb) {
+    onAddCategoryCallback_ = std::move(cb);
 }
 
 void MainFrame::setOnPhraseClick(
-    std::function<void(const std::string&)> callback) {
-    onPhraseClick_ = std::move(callback);
-    phraseGrid_->setOnPhraseClick(callback);
+    std::function<void(const std::string&)> cb) {
+    onPhraseClick_ = std::move(cb);
+    phraseGrid_->setOnPhraseClick(cb);
 }
 
 void MainFrame::setOnPhraseRightClick(
-    std::function<void(const std::string&, const wxPoint&)> callback) {
-    onPhraseRightClick_ = std::move(callback);
-    phraseGrid_->setOnPhraseRightClick(callback);
+    std::function<void(const std::string&, const wxPoint&)> cb) {
+    onPhraseRightClick_ = std::move(cb);
+    phraseGrid_->setOnPhraseRightClick(cb);
 }
 
 // ═══════════════════════════════════════════
-// 窗口控制
+// 窗口显示
 // ═══════════════════════════════════════════
 
 void MainFrame::showAtCenter() {
-    const wxDisplay display(wxDisplay::GetFromWindow(this));
-    const wxRect screen = display.GetGeometry();
+    // 先计算布局，再获取正确尺寸
+    Layout();
+    Fit();
     const wxSize size = GetSize();
+    const wxDisplay display(wxDisplay::GetFromWindow(this));
+    const wxRect screen = display.GetClientArea();
     const int x = screen.x + (screen.width - size.x) / 2;
     const int y = screen.y + (screen.height - size.y) / 2;
     SetPosition(wxPoint(x, y));
     lastPosition_ = GetPosition();
     Show(true);
     Raise();
-    SetFocus();
 }
 
 void MainFrame::showAtLastPosition() {
@@ -159,20 +172,18 @@ void MainFrame::showAtLastPosition() {
     }
     Show(true);
     Raise();
-    SetFocus();
 }
 
 // ═══════════════════════════════════════════
-// 事件处理
+// 分类标签点击
 // ═══════════════════════════════════════════
 
 void MainFrame::onCategoryButton_(wxCommandEvent& event) {
-    const int idx = event.GetId() - wxID_LOWEST;
-    // 通过按钮位置找到分类 ID
     for (size_t i = 0; i < categoryIds_.size(); ++i) {
         if (i < categorySizer_->GetItemCount()) {
             auto* item = categorySizer_->GetItem(i);
-            if (item && item->IsWindow() && item->GetWindow()->GetId() == event.GetId()) {
+            if (item && item->IsWindow()
+                && item->GetWindow()->GetId() == event.GetId()) {
                 selectedColumnId_ = categoryIds_[i];
                 if (onCategorySelected_) {
                     onCategorySelected_(selectedColumnId_);
@@ -189,11 +200,44 @@ void MainFrame::onAddCategory_(wxCommandEvent& /*event*/) {
     }
 }
 
-void MainFrame::onKillFocus_(wxFocusEvent& event) {
-    // 失焦关闭浮窗
-    Hide();
-    spdlog::debug("MainFrame hidden (lost focus)");
+// ═══════════════════════════════════════════
+// 焦点管理：用 ACTIVATE 替代 KILL_FOCUS
+// 只有窗口真正失活（用户点击窗外）才关闭
+// ═══════════════════════════════════════════
+
+void MainFrame::onActivate_(wxActivateEvent& event) {
+    if (!event.GetActive()) {
+        // 窗口失活 → 用户点击了窗外
+        spdlog::debug("MainFrame deactivated — hiding");
+        Hide();
+    }
     event.Skip();
+}
+
+// ═══════════════════════════════════════════
+// 拖动支持
+// ═══════════════════════════════════════════
+
+void MainFrame::onMouseLeftDown_(wxMouseEvent& event) {
+    dragging_ = true;
+    dragStart_ = ClientToScreen(event.GetPosition());
+    CaptureMouse();
+}
+
+void MainFrame::onMouseMotion_(wxMouseEvent& event) {
+    if (!dragging_) return;
+    const wxPoint current = ClientToScreen(event.GetPosition());
+    const wxPoint delta = current - dragStart_;
+    SetPosition(GetPosition() + delta);
+    dragStart_ = current;
+    lastPosition_ = GetPosition();
+}
+
+void MainFrame::onMouseLeftUp_(wxMouseEvent& /*event*/) {
+    if (dragging_) {
+        dragging_ = false;
+        if (HasCapture()) ReleaseMouse();
+    }
 }
 
 } // namespace lp
