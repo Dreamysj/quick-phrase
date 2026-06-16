@@ -1,7 +1,9 @@
 # 构建产物
 build/
+build_*/
 cmake-build-*/
 out/
+release/
 
 # IDE
 .idea/
