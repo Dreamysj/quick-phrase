@@ -161,7 +161,12 @@ void UIControllerImpl::onAddCategory_() {
 // ═══════════════════════════════════════════
 
 void UIControllerImpl::onPhraseClicked_(const std::string& phraseId) {
-    spdlog::info("[UICtrl] phrase clicked: id={}", phraseId);
+    spdlog::info("[UICtrl] phrase clicked: id='{}'", phraseId);
+    // 空 ID = "+" 卡片 → 新增常用语
+    if (phraseId.empty()) {
+        onAddPhraseToCurrentCategory_();
+        return;
+    }
     if (!phraseStore_ || !inputService_) {
         spdlog::error("[UICtrl] phraseStore or inputService is NULL");
         return;

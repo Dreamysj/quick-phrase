@@ -15,7 +15,8 @@ namespace lp {
 
 class PhraseGridPanel;
 
-/// 浮窗主窗口 — 无边框弹窗，通过热键切换显示/隐藏
+/// 浮窗主窗口 — 无边框悬浮窗（WS_EX_NOACTIVATE | WS_EX_TOPMOST）
+/// 布局：顶栏(分类标签 + — × 按钮) + 主体(4×N 网格 + "+" 卡片)
 class MainFrame : public wxFrame {
 public:
     MainFrame();
@@ -39,39 +40,40 @@ private:
     void buildUI_();
     void onCategoryButton_(wxCommandEvent& event);
     void onAddCategory_(wxCommandEvent& event);
+    void onMinimize_(wxCommandEvent& event);
+    void onClose_(wxCommandEvent& event);
 
-    // 拖动 — 挂载在 mainPanel_ 上
+    // 拖动
     void onPanelMouseDown_(wxMouseEvent& event);
     void onPanelMouseMove_(wxMouseEvent& event);
     void onPanelMouseUp_(wxMouseEvent& event);
 
-    // 右键新增常用语 — 挂载在 phraseGrid_ 上
+    // 网格右键
     void onGridRightClick_(wxMouseEvent& event);
 
     void rebuildCategoryTabs_(const std::vector<Column>& columns);
     void syncCategoryTabs_();
 
-    // 控件
     wxPanel* mainPanel_ = nullptr;
     wxBoxSizer* categorySizer_ = nullptr;
     PhraseGridPanel* phraseGrid_ = nullptr;
     wxButton* addCategoryBtn_ = nullptr;
+    wxButton* minimizeBtn_ = nullptr;
+    wxButton* closeBtn_ = nullptr;
 
-    // 状态
     std::vector<std::string> categoryIds_;
     std::string selectedColumnId_;
     wxPoint lastPosition_;
     bool dragging_ = false;
     wxPoint dragStart_;
 
-    // 回调
     std::function<void(const std::string&)> onCategorySelected_;
     std::function<void()> onAddCategoryCallback_;
     std::function<void(const std::string&)> onPhraseClick_;
     std::function<void(const std::string&, const wxPoint&)> onPhraseRightClick_;
 
-    static constexpr int kDefaultWidth_ = 480;
-    static constexpr int kDefaultHeight_ = 400;
+    static constexpr int kDefaultWidth_ = 520;
+    static constexpr int kDefaultHeight_ = 210;
 };
 
 } // namespace lp
