@@ -35,15 +35,13 @@ void TrayManager::setOnSettingsCallback(std::function<void()> callback) {
 }
 
 void TrayManager::updateIcon(bool hotkeyEnabled) {
-    // 使用内建图标作为托盘图标
-    // 实际部署时替换为自定义 .ico 文件
     wxIcon icon;
-    if (hotkeyEnabled) {
-        icon.CopyFromBitmap(wxArtProvider::GetBitmap(wxART_EXECUTABLE_FILE,
-                                                        wxART_OTHER, wxSize(16, 16)));
-    } else {
-        icon.CopyFromBitmap(wxArtProvider::GetBitmap(wxART_TIP,
-                                                        wxART_OTHER, wxSize(16, 16)));
+    // 优先加载自定义图标
+    if (!icon.LoadFile("png/app图标.png", wxBITMAP_TYPE_PNG)) {
+        // 加载失败时退回内建占位符
+        icon.CopyFromBitmap(wxArtProvider::GetBitmap(
+            hotkeyEnabled ? wxART_EXECUTABLE_FILE : wxART_TIP,
+            wxART_OTHER, wxSize(16, 16)));
     }
     if (icon.IsOk()) {
         SetIcon(icon, L"LightPhrase");

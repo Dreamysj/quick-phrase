@@ -72,7 +72,8 @@ if(TARGET wx::core)
         src/ui/SettingsDialog.h
     )
 
-    add_executable(LightPhrase WIN32 ${APP_SOURCES} ${APP_HEADERS})
+    add_executable(LightPhrase WIN32 ${APP_SOURCES} ${APP_HEADERS}
+        src/app_icon.rc)
     target_include_directories(LightPhrase PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
     target_link_libraries(LightPhrase PRIVATE lightphrase_core lp_wxwidgets comctl32 gdiplus rpcrt4)
 

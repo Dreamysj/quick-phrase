@@ -58,6 +58,7 @@ private:
     void syncCategoryTabs_();
 
     wxPanel* mainPanel_ = nullptr;
+    wxPanel* topBarPanel_ = nullptr;
     wxScrolledWindow* categoryScroll_ = nullptr;
     wxBoxSizer* categorySizer_ = nullptr;
     PhraseGridPanel* phraseGrid_ = nullptr;
@@ -80,7 +81,7 @@ private:
     std::function<void(const std::string&, const wxPoint&)> onPhraseRightClick_;
 
     static constexpr int kDefaultWidth_ = 530;
-    static constexpr int kDefaultHeight_ = 175;
+    static constexpr int kDefaultHeight_ = 182;
 };
 
 } // namespace lp
