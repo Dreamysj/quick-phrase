@@ -15,6 +15,12 @@ MainFrame::MainFrame()
               wxFRAME_NO_TASKBAR | wxBORDER_NONE) {
     buildUI_();
     lastPosition_ = wxDefaultPosition;
+
+    // WS_EX_NOACTIVATE: 浮窗显示时不夺取系统焦点
+    HWND hwnd = GetHandle();
+    LONG_PTR exStyle = GetWindowLongPtr(hwnd, GWL_EXSTYLE);
+    SetWindowLongPtr(hwnd, GWL_EXSTYLE, exStyle | WS_EX_NOACTIVATE);
+
     spdlog::info("[MainFrame] created");
 }
 
@@ -51,6 +57,7 @@ void MainFrame::buildUI_() {
     auto* frameSizer = new wxBoxSizer(wxVERTICAL);
     frameSizer->Add(mainPanel_, 1, wxEXPAND);
     SetSizer(frameSizer);
+    SetMinSize(wxSize(480, 180));  // 最小尺寸：至少显示 2 行按钮
     spdlog::info("[MainFrame] UI built");
 }
 
@@ -134,7 +141,7 @@ void MainFrame::setOnPhraseRightClick(
 void MainFrame::showAtCenter() {
     spdlog::info("[MainFrame] showAtCenter");
     Layout();
-    Fit();
+    SetSize(wxSize(kDefaultWidth_, kDefaultHeight_));
     const wxSize size = GetSize();
     const wxDisplay display(wxDisplay::GetFromWindow(this));
     const wxRect screen = display.GetClientArea();
@@ -142,8 +149,7 @@ void MainFrame::showAtCenter() {
     const int y = screen.y + (screen.height - size.y) / 2;
     SetPosition(wxPoint(x, y));
     lastPosition_ = GetPosition();
-    Show(true);
-    Raise();
+    ShowWindow(GetHandle(), SW_SHOWNOACTIVATE);
     spdlog::info("[MainFrame] visible at ({},{}), {}x{}", x, y, size.x, size.y);
 }
 
@@ -154,8 +160,7 @@ void MainFrame::showAtLastPosition() {
         showAtCenter();
         return;
     }
-    Show(true);
-    Raise();
+    ShowWindow(GetHandle(), SW_SHOWNOACTIVATE);
 }
 
 void MainFrame::onCategoryButton_(wxCommandEvent& event) {
@@ -165,9 +170,23 @@ void MainFrame::onCategoryButton_(wxCommandEvent& event) {
             if (item && item->IsWindow()
                 && item->GetWindow()->GetId() == event.GetId()) {
                 selectedColumnId_ = categoryIds_[i];
+                // 互斥 — 取消其他标签高亮
+                syncCategoryTabs_();
                 spdlog::info("[MainFrame] category: {}", selectedColumnId_);
                 if (onCategorySelected_) onCategorySelected_(selectedColumnId_);
                 return;
+            }
+        }
+    }
+}
+
+void MainFrame::syncCategoryTabs_() {
+    for (size_t i = 0; i < categoryIds_.size(); ++i) {
+        if (i < categorySizer_->GetItemCount()) {
+            auto* item = categorySizer_->GetItem(i);
+            if (item && item->IsWindow()) {
+                auto* btn = dynamic_cast<wxToggleButton*>(item->GetWindow());
+                if (btn) btn->SetValue(categoryIds_[i] == selectedColumnId_);
             }
         }
     }

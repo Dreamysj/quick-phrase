@@ -196,12 +196,13 @@ std::vector<Phrase> PhraseStoreImpl::searchInColumn(
 StoreData PhraseStoreImpl::exportData() const {
     StoreData data;
     data.categories_ = columns_;
-    // 保留 settings_ 为默认值（PhraseStore 不管理 settings）
+    data.settings_ = settings_;
     return data;
 }
 
 void PhraseStoreImpl::importData(const StoreData& data) {
     columns_ = data.categories_;
+    settings_ = data.settings_;
 
     // 从已有数据恢复计数器
     columnCounter_ = 0;

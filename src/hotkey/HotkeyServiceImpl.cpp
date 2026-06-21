@@ -58,6 +58,12 @@ HotkeyServiceImpl::~HotkeyServiceImpl() {
 // ═══════════════════════════════════════════
 
 bool HotkeyServiceImpl::registerHotkey(int modifiers, int key) {
+    // IMPORTANT-009: 必须包含 Ctrl 或 Alt 至少之一
+    if (!(modifiers & (MOD_CONTROL | MOD_ALT))) {
+        spdlog::warn("Hotkey rejected: must include Ctrl or Alt");
+        return false;
+    }
+
     if (registered_) {
         unregisterHotkey();
     }

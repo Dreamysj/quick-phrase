@@ -47,6 +47,7 @@ private:
     std::unique_ptr<UIControllerImpl> uiController_;
 
     bool initialized_ = false;
+    bool mainFrameVisible_ = false;
 };
 
 } // namespace lp

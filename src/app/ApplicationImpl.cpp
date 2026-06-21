@@ -10,7 +10,6 @@
 
 #include <spdlog/spdlog.h>
 #include <spdlog/sinks/basic_file_sink.h>
-#include <spdlog/sinks/stdout_color_sinks.h>
 
 #ifdef _WIN32
 #include <windows.h>
@@ -20,10 +19,7 @@
 namespace lp {
 
 namespace {
-
-/// 单实例互斥体名称
 constexpr const wchar_t* kSingleInstanceMutex = L"LightPhrase_SingleInstance";
-
 } // namespace
 
 ApplicationImpl::ApplicationImpl() {
@@ -31,9 +27,7 @@ ApplicationImpl::ApplicationImpl() {
 }
 
 ApplicationImpl::~ApplicationImpl() {
-    if (initialized_) {
-        shutdown();
-    }
+    if (initialized_) shutdown();
 }
 
 // ═══════════════════════════════════════════
@@ -41,52 +35,84 @@ ApplicationImpl::~ApplicationImpl() {
 // ═══════════════════════════════════════════
 
 bool ApplicationImpl::initialize() {
-    // ── 0. 日志初始化 ──
-    try {
-        auto fileSink = std::make_shared<spdlog::sinks::basic_file_sink_mt>(
-            "LightPhrase.log", true);
-        auto logger = std::make_shared<spdlog::logger>("lightphrase", fileSink);
-        spdlog::set_default_logger(logger);
-        spdlog::set_level(spdlog::level::info);
-    } catch (const std::exception&) {
-        // 日志文件无法创建时使用 stderr
+    // ── 0a. 单实例检查 (IMPORTANT-001) ──
+#ifdef _WIN32
+    HANDLE hMutex = CreateMutexW(nullptr, TRUE, kSingleInstanceMutex);
+    if (GetLastError() == ERROR_ALREADY_EXISTS) {
+        spdlog::info("Another instance is already running — exiting");
+        if (hMutex) CloseHandle(hMutex);
+        // 尝试恢复已有实例
+        HWND hwnd = FindWindowW(nullptr, L"LightPhrase");
+        if (hwnd) {
+            SetForegroundWindow(hwnd);
+            ShowWindow(hwnd, SW_RESTORE);
+        }
+        return false;  // 退出当前进程
     }
+#endif
+
+    // ── 0b. 日志初始化 (IMPORTANT-007: 写入 %APPDATA%) ──
+    char appDataPath[MAX_PATH] = {};
+#ifdef _WIN32
+    if (SUCCEEDED(SHGetFolderPathA(nullptr, CSIDL_APPDATA, nullptr, 0, appDataPath))) {
+        std::string logDir = std::string(appDataPath) + "\\LightPhrase";
+        CreateDirectoryA(logDir.c_str(), nullptr);
+        std::string logPath = logDir + "\\app.log";
+        try {
+            auto fileSink = std::make_shared<spdlog::sinks::basic_file_sink_mt>(logPath, true);
+            auto logger = std::make_shared<spdlog::logger>("lightphrase", fileSink);
+            spdlog::set_default_logger(logger);
+            spdlog::set_level(spdlog::level::info);
+        } catch (const std::exception&) {}
+    }
+#endif
 
     spdlog::info("Initializing LightPhrase...");
 
-    // ── 1. 创建基础设施层 ──
+    // ── 1. 创建 infrastructure ──
     storage_ = std::make_unique<StorageServiceImpl>();
 
-    // ── 2. 创建领域层 ──
+    // ── 2. 创建 domain ──
     phraseStore_ = std::make_unique<PhraseStoreImpl>();
     StoreData data = storage_->load();
 
+    // IMPORTANT-006: 保护已有数据，仅补充不足的分类
     if (data.categories_.size() < PhraseStoreImpl::kMinColumns) {
-        spdlog::info("Insufficient categories ({}), creating defaults",
-                     data.categories_.size());
-        createDefaultData_();
+        spdlog::info("Only {} categories, supplementing to {}",
+                     data.categories_.size(), PhraseStoreImpl::kMinColumns);
+        // 先导入已有数据（含 settings）
+        phraseStore_->importData(data);
+        // 补充缺失的默认分类
+        const std::vector<std::string> defaults = {
+            "问候语", "技术支持", "代码片段"
+        };
+        for (size_t i = data.categories_.size(); i < PhraseStoreImpl::kMinColumns; ++i) {
+            phraseStore_->addColumn(defaults[i]);
+        }
+        // 确保 settings 也被保存
+        phraseStore_->setSettings(data.settings_);
     } else {
         phraseStore_->importData(data);
     }
 
-    // ── 3. 创建平台服务层 ──
+    // ── 3. 平台服务 ──
     hotkeyService_ = std::make_unique<HotkeyServiceImpl>();
     inputService_ = std::make_unique<InputServiceImpl>();
 
-    // ── 4. 创建 UI 层 ──
+    // ── 4. UI 层 ──
     uiController_ = std::make_unique<UIControllerImpl>();
     uiController_->setPhraseStore(phraseStore_.get());
     uiController_->setInputService(inputService_.get());
 
-    // ── 5. 设置 UI 回调 ──
+    // ── 5. UI 回调 ──
     uiController_->setOnExitApp([this]() { onExit_(); });
     uiController_->setOnToggleHotkey([this]() { onToggleHotkey_(); });
 
-    // ── 6. 注册热键 ──
+    // ── 6. 热键注册 ──
     const auto& cfg = phraseStore_->exportData().settings_.hotkey_;
     hotkeyService_->setCallback([this]() { onHotkeyTriggered_(); });
     if (!hotkeyService_->registerHotkey(cfg.modifiers_, cfg.key_)) {
-        spdlog::warn("Failed to register default hotkey");
+        spdlog::warn("Failed to register hotkey");
     }
 
     // ── 7. 显示 UI ──
@@ -98,29 +124,17 @@ bool ApplicationImpl::initialize() {
     return true;
 }
 
-int ApplicationImpl::run() {
-    // wxWidgets 主消息循环由 wxApp 管理
-    // 此方法在 wxApp::OnInit 中被调用后，wxWidgets 自动进入消息循环
-    return 0;
-}
+int ApplicationImpl::run() { return 0; }
 
 void ApplicationImpl::shutdown() {
     if (!initialized_) return;
-    spdlog::info("Shutting down LightPhrase...");
-
-    // 1. 导出并保存数据
+    spdlog::info("Shutting down...");
     if (phraseStore_ && storage_) {
-        const StoreData data = phraseStore_->exportData();
-        storage_->save(data);
+        storage_->save(phraseStore_->exportData());
     }
-
-    // 2. 注销热键
-    if (hotkeyService_) {
-        hotkeyService_->unregisterHotkey();
-    }
-
+    if (hotkeyService_) hotkeyService_->unregisterHotkey();
     initialized_ = false;
-    spdlog::info("LightPhrase shutdown complete");
+    spdlog::info("Shutdown complete");
 }
 
 // ═══════════════════════════════════════════
@@ -128,54 +142,38 @@ void ApplicationImpl::shutdown() {
 // ═══════════════════════════════════════════
 
 void ApplicationImpl::showMainWindow() {
-    if (uiController_) {
-        uiController_->showPopup();
-    }
+    if (uiController_) uiController_->showPopup();
 }
 
 void ApplicationImpl::hideMainWindow() {
-    if (uiController_) {
-        uiController_->hidePopup();
-    }
+    if (uiController_) uiController_->hidePopup();
 }
 
 // ═══════════════════════════════════════════
-// 内部回调
+// 热键回调 — IMPORTANT-003: toggle
 // ═══════════════════════════════════════════
 
 void ApplicationImpl::onHotkeyTriggered_() {
-    if (uiController_) {
+    if (!uiController_) return;
+    // 浮窗已显示 → 关闭；未显示 → 打开
+    if (mainFrameVisible_) {
+        uiController_->hidePopup();
+    } else {
         uiController_->showPopup();
     }
+    mainFrameVisible_ = !mainFrameVisible_;
 }
 
 void ApplicationImpl::onToggleHotkey_() {
     if (!hotkeyService_) return;
     const bool newState = !hotkeyService_->isEnabled();
     hotkeyService_->setEnabled(newState);
-    if (uiController_) {
-        uiController_->updateTrayStatus(newState);
-    }
+    if (uiController_) uiController_->updateTrayStatus(newState);
 }
 
 void ApplicationImpl::onExit_() {
     shutdown();
     wxTheApp->ExitMainLoop();
-}
-
-// ═══════════════════════════════════════════
-// 默认数据
-// ═══════════════════════════════════════════
-
-void ApplicationImpl::createDefaultData_() {
-    StoreData data;
-    data.version_ = 1;
-    data.categories_ = {
-        {"c_001", "问候语", {}},
-        {"c_002", "技术支持", {}},
-        {"c_003", "代码片段", {}}
-    };
-    phraseStore_->importData(data);
 }
 
 } // namespace lp

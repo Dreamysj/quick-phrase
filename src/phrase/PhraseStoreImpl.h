@@ -41,6 +41,10 @@ public:
     static constexpr std::size_t kMaxColumns = 10;
     static constexpr std::size_t kMaxPhrasesPerColumn = 200;
 
+    // settings 访问（P0 持久化）
+    const Settings& settings() const { return settings_; }
+    void setSettings(const Settings& s) { settings_ = s; }
+
 private:
     // 查找分类的辅助方法
     Column* findColumn_(const std::string& id);
@@ -55,6 +59,7 @@ private:
     std::string generatePhraseId_() const;
 
     std::vector<Column> columns_;
+    Settings settings_;
     int columnCounter_ = 0;
     int phraseCounter_ = 0;
 };

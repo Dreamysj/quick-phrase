@@ -49,6 +49,7 @@ private:
     void onGridRightClick_(wxMouseEvent& event);
 
     void rebuildCategoryTabs_(const std::vector<Column>& columns);
+    void syncCategoryTabs_();
 
     // 控件
     wxPanel* mainPanel_ = nullptr;
