@@ -11,7 +11,7 @@ PhraseGridPanel::PhraseGridPanel(wxWindow* parent, wxWindowID id)
                        wxVSCROLL | wxTAB_TRAVERSAL) {
     gridSizer_ = new wxGridSizer(kColumns_, 2, 4);
     SetSizer(gridSizer_);
-    SetScrollRate(0, 1);  // 1px 平滑滚动
+    SetScrollRate(0, kButtonHeight_ + 4);  // 行级滚动
 }
 
 void PhraseGridPanel::clearGrid() {
@@ -136,7 +136,7 @@ void PhraseGridPanel::recalcScroll_() {
     SetVirtualSize(kButtonWidth_ * kColumns_ + 20, totalHeight);
     SetMinSize(wxSize(kButtonWidth_ * kColumns_ + 20,
                        std::min(totalHeight, fixedHeight)));
-    SetMaxSize(wxSize(-1, fixedHeight + 12));
+    // 移除 SetMaxSize — 网格填满窗口剩余空间，滚动条轨道更长
 }
 
 } // namespace lp

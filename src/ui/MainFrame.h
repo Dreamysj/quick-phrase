@@ -78,7 +78,7 @@ private:
     std::function<void(const std::string&, const wxPoint&)> onPhraseRightClick_;
 
     static constexpr int kDefaultWidth_ = 530;
-    static constexpr int kDefaultHeight_ = 155;
+    static constexpr int kDefaultHeight_ = 175;
 };
 
 } // namespace lp

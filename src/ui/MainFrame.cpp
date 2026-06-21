@@ -44,21 +44,21 @@ void MainFrame::buildUI_() {
     // ═══ 顶栏：水平滚动分类 + 固定右侧按钮 ═══
     auto* topBar = new wxBoxSizer(wxHORIZONTAL);
 
-    // 分类滚动容器
+    // 分类滚动容器 — 最小高度确保滚动条不覆盖按钮
     categoryScroll_ = new wxScrolledWindow(mainPanel_, wxID_ANY,
         wxDefaultPosition, wxDefaultSize, wxHSCROLL);
     categoryScroll_->SetScrollRate(10, 0);
+    categoryScroll_->SetMinSize(wxSize(-1, 46));
     categorySizer_ = new wxBoxSizer(wxHORIZONTAL);
     categoryScroll_->SetSizer(categorySizer_);
     topBar->Add(categoryScroll_, 1, wxEXPAND | wxRIGHT, 4);
 
-    // 新增分类按钮（放在滚动区域内末尾）
-    addCategoryBtn_ = new wxButton(categoryScroll_, wxID_ANY, L"+",
+    // 新增分类按钮 — 固定元素，不属于滚动区域
+    addCategoryBtn_ = new wxButton(mainPanel_, wxID_ANY, L"+",
                                     wxDefaultPosition, wxSize(22, 22));
     addCategoryBtn_->SetToolTip(L"新增分类");
     addCategoryBtn_->Bind(wxEVT_BUTTON, &MainFrame::onAddCategory_, this);
-    // 一次性加入 sizer，rebuildCategoryTabs_ 不再操作此按钮
-    categorySizer_->Add(addCategoryBtn_, 0, wxALIGN_CENTER_VERTICAL | wxLEFT, 4);
+    topBar->Add(addCategoryBtn_, 0, wxALIGN_CENTER_VERTICAL | wxLEFT, 4);
 
     // 固定右侧按钮
     settingsBtn_ = new wxButton(mainPanel_, wxID_ANY, L"⚙",
@@ -88,7 +88,7 @@ void MainFrame::buildUI_() {
     // ═══ 主体：4×2 固定网格 ═══
     phraseGrid_ = new PhraseGridPanel(mainPanel_);
     phraseGrid_->Bind(wxEVT_RIGHT_UP, &MainFrame::onGridRightClick_, this);
-    mainSizer->Add(phraseGrid_, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 4);
+    mainSizer->Add(phraseGrid_, 1, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 4);
 
     mainPanel_->SetSizer(mainSizer);
 
@@ -116,15 +116,12 @@ void MainFrame::loadCategories(const std::vector<Column>& columns,
 
 void MainFrame::rebuildCategoryTabs_(const std::vector<Column>& columns) {
     categoryIds_.clear();
+    // categorySizer_ 仅含 toggle 按钮，全部销毁即可
     wxSizerItemList& items = categorySizer_->GetChildren();
     for (size_t i = items.size(); i > 0; --i) {
-        auto* item = items[i - 1];
-        if (item->IsWindow() && item->GetWindow() != addCategoryBtn_) {
-            item->GetWindow()->Destroy();
-        }
+        if (items[i - 1]->IsWindow()) items[i - 1]->GetWindow()->Destroy();
     }
 
-    // 先添加标签，再在末尾追加 "+" 按钮
     for (const auto& col : columns) {
         auto* btn = new wxToggleButton(categoryScroll_, wxID_ANY,
                                         u8towx(col.name_),
@@ -133,7 +130,6 @@ void MainFrame::rebuildCategoryTabs_(const std::vector<Column>& columns) {
         categorySizer_->Add(btn, 0, wxALIGN_CENTER_VERTICAL | wxRIGHT, 2);
         categoryIds_.push_back(col.id_);
     }
-    // addCategoryBtn_ 已在 buildUI_ 中一次性加入 categorySizer_，此处不再操作
 
     categorySizer_->Layout();
     categoryScroll_->SetVirtualSize(categorySizer_->GetMinSize());

@@ -11,7 +11,6 @@
 #include "input/IInputService.h"
 
 #include <wx/msgdlg.h>
-#include <wx/textdlg.h>
 #include <spdlog/spdlog.h>
 
 namespace lp {
@@ -122,17 +121,14 @@ void UIControllerImpl::onAddCategory_() {
         return;
     }
 
-    wxTextEntryDialog dlg(mainFrame_,
-        L"请输入新分类名称（最多 20 字符）：", L"新增分类");
-
-    spdlog::info("[UICtrl] showing TextEntryDialog...");
-    if (dlg.ShowModal() != wxID_OK) {
-        spdlog::info("[UICtrl] TextEntryDialog cancelled");
+    // 使用独立 EditDialog（nullptr 父窗口，脱离 NOACTIVATE 影响）
+    EditDialog dlg(nullptr, "新增分类", "");
+    if (dlg.ShowModal() != wxID_OK || !dlg.isSaved()) {
+        spdlog::info("[UICtrl] addCategory dialog cancelled");
         return;
     }
 
-    // 关键修复：wxString → UTF-8
-    const std::string name = wx2u8(dlg.GetValue().Trim());
+    const std::string name = dlg.getText();  // 已是 UTF-8
     spdlog::info("[UICtrl] addCategory name='{}' ({} chars)", name, name.size());
 
     if (name.empty()) {
@@ -248,7 +244,7 @@ void UIControllerImpl::onEditPhrase_(const std::string& phraseId) {
         }
     }
 
-    EditDialog dlg(mainFrame_, "Edit Phrase", originalText);
+    EditDialog dlg(nullptr, "Edit Phrase", originalText);
     if (dlg.ShowModal() == wxID_OK && dlg.isSaved()) {
         // getText() 返回 UTF-8
         phraseStore_->updatePhrase(phraseId, dlg.getText());
@@ -285,7 +281,7 @@ void UIControllerImpl::onAddPhraseToCurrentCategory_() {
         return;
     }
 
-    EditDialog dlg(mainFrame_, "新增常用语", "");
+    EditDialog dlg(nullptr, "新增常用语", "");
     if (dlg.ShowModal() == wxID_OK && dlg.isSaved()) {
         Phrase p = phraseStore_->addPhrase(colId, dlg.getText());
         if (p.id_.empty()) {
