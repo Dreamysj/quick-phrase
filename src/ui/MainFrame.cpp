@@ -38,6 +38,7 @@ void MainFrame::buildUI_() {
     mainPanel_->Bind(wxEVT_LEFT_DOWN, &MainFrame::onPanelMouseDown_, this);
     mainPanel_->Bind(wxEVT_MOTION, &MainFrame::onPanelMouseMove_, this);
     mainPanel_->Bind(wxEVT_LEFT_UP, &MainFrame::onPanelMouseUp_, this);
+    Bind(wxEVT_SIZE, &MainFrame::onSize_, this);  // 恢复时清理 APPWINDOW
 
     auto* mainSizer = new wxBoxSizer(wxVERTICAL);
 
@@ -164,28 +165,54 @@ void MainFrame::setOnPhraseRightClick(
 }
 
 void MainFrame::showAtCenter() {
+    if (showInProgress_) {
+        spdlog::warn("[MainFrame] showAtCenter skipped — re-entrant");
+        return;
+    }
+    showInProgress_ = true;
+
+    spdlog::info("[MainFrame] showAtCenter");
     Layout();
     SetSize(wxSize(kDefaultWidth_, kDefaultHeight_));
-    const wxSize size = GetSize();
-    const wxDisplay display(wxDisplay::GetFromWindow(this));
-    const wxRect screen = display.GetClientArea();
+
+    // 安全显示器查找 — 有兜底防止崩溃
+    wxRect screen;
+    const int dispIdx = wxDisplay::GetFromWindow(this);
+    if (dispIdx != wxNOT_FOUND) {
+        wxDisplay display(static_cast<unsigned int>(dispIdx));
+        screen = display.GetClientArea();
+        spdlog::info("[MainFrame] display={}, area={}x{}",
+                     dispIdx, screen.width, screen.height);
+    } else {
+        spdlog::warn("[MainFrame] display lookup failed, using primary");
+        wxDisplay fallback(0u);
+        screen = fallback.GetClientArea();
+    }
+
     SetPosition(wxPoint(
-        screen.x + (screen.width - size.x) / 2,
-        screen.y + (screen.height - size.y) / 2));
+        screen.x + (screen.width - GetSize().x) / 2,
+        screen.y + (screen.height - GetSize().y) / 2));
     lastPosition_ = GetPosition();
 #ifdef _WIN32
     ShowWindow(GetHandle(), SW_SHOWNOACTIVATE);
     ensureTopmost_();
 #endif
+    showInProgress_ = false;
 }
 
 void MainFrame::showAtLastPosition() {
-    if (lastPosition_ != wxDefaultPosition) SetPosition(lastPosition_);
-    else { showAtCenter(); return; }
+    if (showInProgress_) return;
+    if (lastPosition_ != wxDefaultPosition) {
+        showInProgress_ = true;
+        SetPosition(lastPosition_);
 #ifdef _WIN32
-    ShowWindow(GetHandle(), SW_SHOWNOACTIVATE);
-    ensureTopmost_();
+        ShowWindow(GetHandle(), SW_SHOWNOACTIVATE);
+        ensureTopmost_();
 #endif
+        showInProgress_ = false;
+    } else {
+        showAtCenter();
+    }
 }
 
 void MainFrame::ensureTopmost_() {
@@ -236,7 +263,25 @@ void MainFrame::onMinimize_(wxCommandEvent&) {
     ShowWindow(hwnd, SW_MINIMIZE);
 #endif
 }
-void MainFrame::onClose_(wxCommandEvent&) { Hide(); }
+void MainFrame::onClose_(wxCommandEvent&) {
+    spdlog::info("[MainFrame] close -> Hide to tray");
+    Hide();
+}
+
+void MainFrame::onSize_(wxSizeEvent& evt) {
+    evt.Skip();
+#ifdef _WIN32
+    // 从最小化恢复时，移除任务栏强制标志
+    if (!IsIconized()) {
+        HWND hwnd = GetHandle();
+        LONG_PTR ex = GetWindowLongPtr(hwnd, GWL_EXSTYLE);
+        if (ex & WS_EX_APPWINDOW) {
+            SetWindowLongPtr(hwnd, GWL_EXSTYLE, ex & ~WS_EX_APPWINDOW);
+            spdlog::info("[MainFrame] WS_EX_APPWINDOW removed on restore");
+        }
+    }
+#endif
+}
 
 // ═══ 拖动 ═══
 void MainFrame::onPanelMouseDown_(wxMouseEvent& event) {

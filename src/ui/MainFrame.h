@@ -47,6 +47,7 @@ private:
     void onSettings_(wxCommandEvent& event);
     void onMinimize_(wxCommandEvent& event);
     void onClose_(wxCommandEvent& event);
+    void onSize_(wxSizeEvent& event);
 
     void onPanelMouseDown_(wxMouseEvent& event);
     void onPanelMouseMove_(wxMouseEvent& event);
@@ -69,6 +70,7 @@ private:
     std::string selectedColumnId_;
     wxPoint lastPosition_;
     bool dragging_ = false;
+    bool showInProgress_ = false;
     wxPoint dragStart_;
 
     std::function<void(const std::string&)> onCategorySelected_;
