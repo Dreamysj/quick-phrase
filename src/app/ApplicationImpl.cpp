@@ -156,14 +156,17 @@ void ApplicationImpl::hideMainWindow() {
 // ═══════════════════════════════════════════
 
 void ApplicationImpl::onHotkeyTriggered_() {
+    spdlog::info("[App] onHotkeyTriggered, visible={}", mainFrameVisible_);
     if (!uiController_) return;
-    // 浮窗已显示 → 关闭；未显示 → 打开
     if (mainFrameVisible_) {
+        spdlog::info("[App] hiding popup");
         uiController_->hidePopup();
     } else {
+        spdlog::info("[App] showing popup");
         uiController_->showPopup();
     }
     mainFrameVisible_ = !mainFrameVisible_;
+    spdlog::info("[App] visible now {}", mainFrameVisible_);
 }
 
 void ApplicationImpl::onToggleHotkey_() {

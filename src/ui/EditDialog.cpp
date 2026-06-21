@@ -40,11 +40,17 @@ EditDialog::EditDialog(wxWindow* parent, const std::string& title,
     SetSizer(mainSizer);
     textCtrl_->SetFocus();
 
-    // 对话框设为 topmost，确保可接收键盘输入
+    // EVT_SHOW: HWND 此时已创建，SetWindowPos 才有效
+    Bind(wxEVT_SHOW, [this](wxShowEvent& evt) {
+        if (evt.IsShown()) {
 #ifdef _WIN32
-    SetWindowPos(GetHandle(), HWND_TOPMOST, 0, 0, 0, 0,
-                 SWP_NOMOVE | SWP_NOSIZE);
+            SetWindowPos(GetHandle(), HWND_TOPMOST, 0, 0, 0, 0,
+                         SWP_NOMOVE | SWP_NOSIZE);
 #endif
+            spdlog::debug("[EditDialog] topmost applied");
+        }
+        evt.Skip();
+    });
 
     Bind(wxEVT_BUTTON, &EditDialog::onSave_, this, wxID_OK);
     Bind(wxEVT_BUTTON, &EditDialog::onCancel_, this, wxID_CANCEL);

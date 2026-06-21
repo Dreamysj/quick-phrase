@@ -6,51 +6,65 @@
 
 namespace lp {
 
-// WndProc 前向声明（定义见文件末尾）
-LRESULT CALLBACK HotkeyWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp);
-
-// ═══════════════════════════════════════════
-// 消息窗口管理
-// ═══════════════════════════════════════════
-
-namespace {
-
-constexpr const wchar_t* kMessageWindowClass = L"LightPhraseHotkeyWindow";
-
-// 前向声明
-
-// 窗口类是否已注册
-bool g_classRegistered_ = false;
-
-void ensureWindowClass_() {
-    if (g_classRegistered_) {
-        return;
-    }
-    WNDCLASSEXW wc = {};
-    wc.cbSize = sizeof(WNDCLASSEXW);
-    wc.lpfnWndProc = HotkeyWndProc;
-    wc.hInstance = GetModuleHandle(nullptr);
-    wc.lpszClassName = kMessageWindowClass;
-    RegisterClassExW(&wc);
-    g_classRegistered_ = true;
-}
-
-} // namespace
-
 // ═══════════════════════════════════════════
 // 构造 / 析构
 // ═══════════════════════════════════════════
 
 HotkeyServiceImpl::HotkeyServiceImpl() {
-    ensureWindowClass_();
+    createMessageWindow_();
     config_.modifiers_ = MOD_ALT | MOD_CONTROL;
-    config_.key_ = VK_OEM_5;   // '\' 键
+    config_.key_ = VK_OEM_5;
     config_.enabled_ = true;
-    spdlog::info("HotkeyService initialized");
+    spdlog::info("[Hotkey] created, msgHwnd={}", static_cast<void*>(msgHwnd_));
 }
 
 HotkeyServiceImpl::~HotkeyServiceImpl() {
     unregisterHotkey();
+    destroyMessageWindow_();
+    spdlog::info("[Hotkey] destroyed");
+}
+
+// ═══════════════════════════════════════════
+// 消息窗口（关键：RegisterHotKey 需要真实 HWND）
+// ═══════════════════════════════════════════
+
+void HotkeyServiceImpl::createMessageWindow_() {
+    // 确保窗口类只注册一次
+    static bool classRegistered = false;
+    if (!classRegistered) {
+        WNDCLASSEXW wc = {};
+        wc.cbSize = sizeof(WNDCLASSEXW);
+        wc.lpfnWndProc = WndProc_;
+        wc.hInstance = GetModuleHandle(nullptr);
+        wc.lpszClassName = kWindowClass_;
+        if (!RegisterClassExW(&wc)) {
+            spdlog::error("[Hotkey] RegisterClassEx failed, err={}", GetLastError());
+            return;
+        }
+        classRegistered = true;
+    }
+
+    msgHwnd_ = CreateWindowExW(0, kWindowClass_, L"", 0,
+                                0, 0, 0, 0, HWND_MESSAGE, nullptr,
+                                GetModuleHandle(nullptr), nullptr);
+    if (!msgHwnd_) {
+        spdlog::error("[Hotkey] CreateWindowEx(HWND_MESSAGE) failed, err={}",
+                      GetLastError());
+        return;
+    }
+
+    // 将 this 指针存入窗口用户数据，WndProc 中取回
+    SetWindowLongPtr(msgHwnd_, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(this));
+    spdlog::info("[Hotkey] message window created, hwnd={}",
+                 static_cast<void*>(msgHwnd_));
+}
+
+void HotkeyServiceImpl::destroyMessageWindow_() {
+    if (msgHwnd_) {
+        spdlog::info("[Hotkey] destroying message window");
+        DestroyWindow(msgHwnd_);
+        msgHwnd_ = nullptr;
+    }
 }
 
 // ═══════════════════════════════════════════
@@ -58,9 +72,8 @@ HotkeyServiceImpl::~HotkeyServiceImpl() {
 // ═══════════════════════════════════════════
 
 bool HotkeyServiceImpl::registerHotkey(int modifiers, int key) {
-    // IMPORTANT-009: 必须包含 Ctrl 或 Alt 至少之一
     if (!(modifiers & (MOD_CONTROL | MOD_ALT))) {
-        spdlog::warn("Hotkey rejected: must include Ctrl or Alt");
+        spdlog::warn("[Hotkey] rejected: must include Ctrl or Alt");
         return false;
     }
 
@@ -68,32 +81,42 @@ bool HotkeyServiceImpl::registerHotkey(int modifiers, int key) {
         unregisterHotkey();
     }
 
-    const int winMods = toWin32Modifiers_(modifiers);
-    const BOOL result = RegisterHotKey(nullptr, hotkeyId_, winMods, key);
+    if (!msgHwnd_) {
+        spdlog::error("[Hotkey] no message window, cannot register");
+        return false;
+    }
 
+    const int winMods = toWin32Modifiers_(modifiers);
+    spdlog::info("[Hotkey] RegisterHotKey(hwnd={}, id={}, mods={}, key={})",
+                 static_cast<void*>(msgHwnd_), kHotkeyId_, winMods, key);
+
+    const BOOL result = RegisterHotKey(msgHwnd_, kHotkeyId_, winMods, key);
     if (!result) {
         const DWORD err = GetLastError();
-        spdlog::error("RegisterHotKey failed, error code: {}", err);
+        spdlog::error("[Hotkey] RegisterHotKey FAILED, err={}", err);
+        // 1409 = 热键已被占用, 87 = 参数无效
         return false;
     }
 
     registered_ = true;
     config_.modifiers_ = modifiers;
     config_.key_ = key;
-    spdlog::info("Hotkey registered: mods={}, key={}", modifiers, key);
+    spdlog::info("[Hotkey] RegisterHotKey OK, mods={}, key={}", modifiers, key);
     return true;
 }
 
 void HotkeyServiceImpl::unregisterHotkey() {
     if (!registered_) {
+        spdlog::debug("[Hotkey] unregisterHotkey: not registered");
         return;
     }
-    UnregisterHotKey(nullptr, hotkeyId_);
+    spdlog::info("[Hotkey] unregisterHotkey");
+    UnregisterHotKey(msgHwnd_, kHotkeyId_);
     registered_ = false;
-    spdlog::info("Hotkey unregistered");
 }
 
 bool HotkeyServiceImpl::setHotkey(int modifiers, int key) {
+    spdlog::info("[Hotkey] setHotkey: mods={}, key={}", modifiers, key);
     return registerHotkey(modifiers, key);
 }
 
@@ -102,8 +125,8 @@ bool HotkeyServiceImpl::setHotkey(int modifiers, int key) {
 // ═══════════════════════════════════════════
 
 void HotkeyServiceImpl::setEnabled(bool enabled) {
+    spdlog::info("[Hotkey] setEnabled({})", enabled);
     config_.enabled_ = enabled;
-    spdlog::info("Hotkey {}", enabled ? "enabled" : "disabled");
 }
 
 bool HotkeyServiceImpl::isEnabled() const {
@@ -120,12 +143,34 @@ HotkeyConfig HotkeyServiceImpl::getConfig() const {
 
 void HotkeyServiceImpl::setCallback(Callback callback) {
     callback_ = std::move(callback);
+    spdlog::info("[Hotkey] callback set: {}", callback_ ? "YES" : "NO");
 }
 
 void HotkeyServiceImpl::onHotkey() const {
+    spdlog::info("[Hotkey] onHotkey: enabled={}, hasCallback={}",
+                 config_.enabled_, callback_ ? true : false);
     if (config_.enabled_ && callback_) {
         callback_();
     }
+}
+
+// ═══════════════════════════════════════════
+// Win32 WndProc（通过 GWLP_USERDATA 获取实例）
+// ═══════════════════════════════════════════
+
+LRESULT CALLBACK HotkeyServiceImpl::WndProc_(HWND hwnd, UINT msg,
+                                              WPARAM wp, LPARAM lp) {
+    if (msg == WM_HOTKEY) {
+        auto* self = reinterpret_cast<HotkeyServiceImpl*>(
+            GetWindowLongPtr(hwnd, GWLP_USERDATA));
+        spdlog::debug("[Hotkey] WM_HOTKEY received, self={}",
+                      static_cast<void*>(self));
+        if (self) {
+            self->onHotkey();
+        }
+        return 0;
+    }
+    return DefWindowProc(hwnd, msg, wp, lp);
 }
 
 // ═══════════════════════════════════════════
@@ -134,31 +179,11 @@ void HotkeyServiceImpl::onHotkey() const {
 
 int HotkeyServiceImpl::toWin32Modifiers_(int wxModifiers) {
     int winMods = 0;
-    if (wxModifiers & MOD_ALT)    winMods |= MOD_ALT;
+    if (wxModifiers & MOD_ALT)     winMods |= MOD_ALT;
     if (wxModifiers & MOD_CONTROL) winMods |= MOD_CONTROL;
-    if (wxModifiers & MOD_SHIFT)  winMods |= MOD_SHIFT;
-    if (wxModifiers & MOD_WIN)    winMods |= MOD_WIN;
+    if (wxModifiers & MOD_SHIFT)   winMods |= MOD_SHIFT;
+    if (wxModifiers & MOD_WIN)     winMods |= MOD_WIN;
     return winMods;
-}
-
-// ═══════════════════════════════════════════
-// 窗口过程（全局回调 → HotkeyServiceImpl 实例）
-// ═══════════════════════════════════════════
-
-// 单例指针，用于 WndProc 中访问服务实例
-// 注意：此指针由 ApplicationImpl 管理生命周期
-static HotkeyServiceImpl* g_instance_ = nullptr;
-
-void setHotkeyServiceInstance(HotkeyServiceImpl* instance) {
-    g_instance_ = instance;
-}
-
-LRESULT CALLBACK HotkeyWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
-    if (msg == WM_HOTKEY && g_instance_) {
-        g_instance_->onHotkey();
-        return 0;
-    }
-    return DefWindowProc(hwnd, msg, wp, lp);
 }
 
 } // namespace lp

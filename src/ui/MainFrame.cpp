@@ -57,6 +57,8 @@ void MainFrame::buildUI_() {
                                     wxDefaultPosition, wxSize(22, 22));
     addCategoryBtn_->SetToolTip(L"新增分类");
     addCategoryBtn_->Bind(wxEVT_BUTTON, &MainFrame::onAddCategory_, this);
+    // 一次性加入 sizer，rebuildCategoryTabs_ 不再操作此按钮
+    categorySizer_->Add(addCategoryBtn_, 0, wxALIGN_CENTER_VERTICAL | wxLEFT, 4);
 
     // 固定右侧按钮
     settingsBtn_ = new wxButton(mainPanel_, wxID_ANY, L"⚙",
@@ -77,7 +79,7 @@ void MainFrame::buildUI_() {
     closeBtn_->Bind(wxEVT_BUTTON, &MainFrame::onClose_, this);
     topBar->Add(closeBtn_, 0, wxALIGN_CENTER_VERTICAL | wxLEFT, 2);
 
-    mainSizer->Add(topBar, 0, wxEXPAND | wxALL, 4);
+    mainSizer->Add(topBar, 0, wxEXPAND | wxALL, 6);
 
     // ═══ 分隔线 ═══
     auto* sep = new wxStaticLine(mainPanel_, wxID_ANY);
@@ -93,7 +95,7 @@ void MainFrame::buildUI_() {
     auto* frameSizer = new wxBoxSizer(wxVERTICAL);
     frameSizer->Add(mainPanel_, 1, wxEXPAND);
     SetSizer(frameSizer);
-    SetMinSize(wxSize(420, 130));
+    SetMinSize(wxSize(440, 140));
     spdlog::info("[MainFrame] UI built");
 }
 
@@ -131,8 +133,7 @@ void MainFrame::rebuildCategoryTabs_(const std::vector<Column>& columns) {
         categorySizer_->Add(btn, 0, wxALIGN_CENTER_VERTICAL | wxRIGHT, 2);
         categoryIds_.push_back(col.id_);
     }
-    // "+" 按钮始终在末尾
-    categorySizer_->Add(addCategoryBtn_, 0, wxALIGN_CENTER_VERTICAL | wxLEFT, 4);
+    // addCategoryBtn_ 已在 buildUI_ 中一次性加入 categorySizer_，此处不再操作
 
     categorySizer_->Layout();
     categoryScroll_->SetVirtualSize(categorySizer_->GetMinSize());
