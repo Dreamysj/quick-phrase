@@ -40,6 +40,12 @@ EditDialog::EditDialog(wxWindow* parent, const std::string& title,
     SetSizer(mainSizer);
     textCtrl_->SetFocus();
 
+    // 对话框设为 topmost，确保可接收键盘输入
+#ifdef _WIN32
+    SetWindowPos(GetHandle(), HWND_TOPMOST, 0, 0, 0, 0,
+                 SWP_NOMOVE | SWP_NOSIZE);
+#endif
+
     Bind(wxEVT_BUTTON, &EditDialog::onSave_, this, wxID_OK);
     Bind(wxEVT_BUTTON, &EditDialog::onCancel_, this, wxID_CANCEL);
     spdlog::debug("[EditDialog] created: title='{}'", title);

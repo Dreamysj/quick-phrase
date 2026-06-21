@@ -51,6 +51,9 @@ private:
     // 网格右键
     void onGridRightClick_(wxMouseEvent& event);
 
+    // Z-order: 确保浮窗在最顶层
+    void ensureTopmost_();
+
     void rebuildCategoryTabs_(const std::vector<Column>& columns);
     void syncCategoryTabs_();
 

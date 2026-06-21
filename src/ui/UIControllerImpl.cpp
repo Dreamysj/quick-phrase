@@ -119,6 +119,11 @@ void UIControllerImpl::onAddCategory_() {
 
     wxTextEntryDialog dlg(mainFrame_,
         L"请输入新分类名称（最多 20 字符）：", L"新增分类");
+    // 对话框置顶，确保接收键盘输入
+#ifdef _WIN32
+    SetWindowPos(dlg.GetHandle(), HWND_TOPMOST, 0, 0, 0, 0,
+                 SWP_NOMOVE | SWP_NOSIZE);
+#endif
 
     spdlog::info("[UICtrl] showing TextEntryDialog...");
     if (dlg.ShowModal() != wxID_OK) {

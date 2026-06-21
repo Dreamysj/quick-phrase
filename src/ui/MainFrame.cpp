@@ -163,6 +163,7 @@ void MainFrame::showAtCenter() {
     lastPosition_ = GetPosition();
 #ifdef _WIN32
     ShowWindow(GetHandle(), SW_SHOWNOACTIVATE);
+    ensureTopmost_();
 #else
     Show(true);
 #endif
@@ -175,6 +176,7 @@ void MainFrame::showAtLastPosition() {
     else { showAtCenter(); return; }
 #ifdef _WIN32
     ShowWindow(GetHandle(), SW_SHOWNOACTIVATE);
+    ensureTopmost_();
 #else
     Show(true);
 #endif
@@ -212,13 +214,31 @@ void MainFrame::onAddCategory_(wxCommandEvent& /*event*/) {
 }
 
 void MainFrame::onMinimize_(wxCommandEvent& /*event*/) {
-    spdlog::info("[MainFrame] minimize -> hide");
-    Hide();
+    spdlog::info("[MainFrame] minimize -> taskbar");
+    // —: 最小化到任务栏（临时加 WS_EX_APPWINDOW）
+#ifdef _WIN32
+    HWND hwnd = GetHandle();
+    SetWindowLongPtr(hwnd, GWL_EXSTYLE,
+        GetWindowLongPtr(hwnd, GWL_EXSTYLE) | WS_EX_APPWINDOW);
+    ShowWindow(hwnd, SW_MINIMIZE);
+#endif
 }
 
 void MainFrame::onClose_(wxCommandEvent& /*event*/) {
-    spdlog::info("[MainFrame] close -> hide");
-    Hide();
+    spdlog::info("[MainFrame] close -> hide to tray");
+    Hide();  // ×: 仅隐藏到托盘，无任务栏条目
+}
+
+// ═══════════════════════════════════════════
+// Z-order: 每次显示后重确认 topmost
+// ═══════════════════════════════════════════
+
+void MainFrame::ensureTopmost_() {
+#ifdef _WIN32
+    HWND hwnd = GetHandle();
+    SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0,
+                 SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+#endif
 }
 
 // ═══════════════════════════════════════════
@@ -251,7 +271,8 @@ void MainFrame::onPanelMouseUp_(wxMouseEvent& /*event*/) {
 // ═══════════════════════════════════════════
 
 void MainFrame::onGridRightClick_(wxMouseEvent& event) {
-    if (onPhraseRightClick_) onPhraseRightClick_("", wxPoint(-1, -1));
+    const wxPoint screenPos = ClientToScreen(event.GetPosition());
+    if (onPhraseRightClick_) onPhraseRightClick_("", screenPos);
 }
 
 } // namespace lp
