@@ -103,6 +103,8 @@ bool ApplicationImpl::initialize() {
     uiController_ = std::make_unique<UIControllerImpl>();
     uiController_->setPhraseStore(phraseStore_.get());
     uiController_->setInputService(inputService_.get());
+    uiController_->setHotkeyService(hotkeyService_.get());
+    uiController_->setStorageService(storage_.get());
 
     // ── 5. UI 回调 ──
     uiController_->setOnExitApp([this]() { onExit_(); });

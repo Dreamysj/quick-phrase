@@ -4,6 +4,7 @@
 
 #include <wx/display.h>
 #include <wx/tglbtn.h>
+#include <wx/statline.h>
 #include <spdlog/spdlog.h>
 
 #ifdef _WIN32
@@ -20,14 +21,12 @@ MainFrame::MainFrame()
     buildUI_();
     lastPosition_ = wxDefaultPosition;
 
-    // WS_EX_NOACTIVATE | WS_EX_TOPMOST: 始终可见 + 不夺焦点
 #ifdef _WIN32
     HWND hwnd = GetHandle();
     LONG_PTR exStyle = GetWindowLongPtr(hwnd, GWL_EXSTYLE);
     SetWindowLongPtr(hwnd, GWL_EXSTYLE,
                      exStyle | WS_EX_NOACTIVATE | WS_EX_TOPMOST);
 #endif
-
     spdlog::info("[MainFrame] created");
 }
 
@@ -36,63 +35,70 @@ void MainFrame::buildUI_() {
     mainPanel_->SetBackgroundColour(
         wxSystemSettings::GetColour(wxSYS_COLOUR_BTNFACE));
 
-    // 拖动事件
     mainPanel_->Bind(wxEVT_LEFT_DOWN, &MainFrame::onPanelMouseDown_, this);
     mainPanel_->Bind(wxEVT_MOTION, &MainFrame::onPanelMouseMove_, this);
     mainPanel_->Bind(wxEVT_LEFT_UP, &MainFrame::onPanelMouseUp_, this);
 
     auto* mainSizer = new wxBoxSizer(wxVERTICAL);
 
-    // ═══ 顶栏：分类标签 + stretch + [—] [×] ═══
+    // ═══ 顶栏：水平滚动分类 + 固定右侧按钮 ═══
     auto* topBar = new wxBoxSizer(wxHORIZONTAL);
 
+    // 分类滚动容器
+    categoryScroll_ = new wxScrolledWindow(mainPanel_, wxID_ANY,
+        wxDefaultPosition, wxDefaultSize, wxHSCROLL);
+    categoryScroll_->SetScrollRate(10, 0);
     categorySizer_ = new wxBoxSizer(wxHORIZONTAL);
-    topBar->Add(categorySizer_, 0, wxALIGN_CENTER_VERTICAL);
+    categoryScroll_->SetSizer(categorySizer_);
+    topBar->Add(categoryScroll_, 1, wxEXPAND | wxRIGHT, 4);
 
-    // 添加分类按钮（小 "+" 保留在标签栏末尾）
-    addCategoryBtn_ = new wxButton(mainPanel_, wxID_ANY, L"+",
+    // 新增分类按钮（放在滚动区域内末尾）
+    addCategoryBtn_ = new wxButton(categoryScroll_, wxID_ANY, L"+",
                                     wxDefaultPosition, wxSize(22, 22));
     addCategoryBtn_->SetToolTip(L"新增分类");
     addCategoryBtn_->Bind(wxEVT_BUTTON, &MainFrame::onAddCategory_, this);
-    topBar->Add(addCategoryBtn_, 0, wxALIGN_CENTER_VERTICAL | wxLEFT, 4);
 
-    // 添加分类右键入口提示（标签栏空白处右键可管理分类）
-    topBar->AddStretchSpacer();
+    // 固定右侧按钮
+    settingsBtn_ = new wxButton(mainPanel_, wxID_ANY, L"⚙",
+                                 wxDefaultPosition, wxSize(24, 22));
+    settingsBtn_->SetToolTip(L"设置");
+    settingsBtn_->Bind(wxEVT_BUTTON, &MainFrame::onSettings_, this);
+    topBar->Add(settingsBtn_, 0, wxALIGN_CENTER_VERTICAL | wxLEFT, 2);
 
-    // 最小化按钮 "—"
     minimizeBtn_ = new wxButton(mainPanel_, wxID_ANY, L"—",
                                  wxDefaultPosition, wxSize(24, 22));
-    minimizeBtn_->SetToolTip(L"最小化到托盘");
+    minimizeBtn_->SetToolTip(L"最小化到任务栏");
     minimizeBtn_->Bind(wxEVT_BUTTON, &MainFrame::onMinimize_, this);
     topBar->Add(minimizeBtn_, 0, wxALIGN_CENTER_VERTICAL | wxLEFT, 2);
 
-    // 关闭按钮 "×"
     closeBtn_ = new wxButton(mainPanel_, wxID_ANY, L"×",
                               wxDefaultPosition, wxSize(24, 22));
-    closeBtn_->SetToolTip(L"关闭浮窗（热键可重新打开）");
+    closeBtn_->SetToolTip(L"关闭到托盘");
     closeBtn_->Bind(wxEVT_BUTTON, &MainFrame::onClose_, this);
     topBar->Add(closeBtn_, 0, wxALIGN_CENTER_VERTICAL | wxLEFT, 2);
 
     mainSizer->Add(topBar, 0, wxEXPAND | wxALL, 4);
 
-    // ═══ 主体：4×N 网格 + 右键新增 ═══
+    // ═══ 分隔线 ═══
+    auto* sep = new wxStaticLine(mainPanel_, wxID_ANY);
+    mainSizer->Add(sep, 0, wxEXPAND | wxLEFT | wxRIGHT, 4);
+
+    // ═══ 主体：4×2 固定网格 ═══
     phraseGrid_ = new PhraseGridPanel(mainPanel_);
     phraseGrid_->Bind(wxEVT_RIGHT_UP, &MainFrame::onGridRightClick_, this);
-    mainSizer->Add(phraseGrid_, 1, wxEXPAND | wxALL, 4);
+    mainSizer->Add(phraseGrid_, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 4);
 
     mainPanel_->SetSizer(mainSizer);
 
     auto* frameSizer = new wxBoxSizer(wxVERTICAL);
     frameSizer->Add(mainPanel_, 1, wxEXPAND);
     SetSizer(frameSizer);
-    SetMinSize(wxSize(420, 160));
+    SetMinSize(wxSize(420, 130));
     spdlog::info("[MainFrame] UI built");
 }
 
 void MainFrame::loadCategories(const std::vector<Column>& columns,
                                 const std::string& selectedColumnId) {
-    spdlog::info("[MainFrame] loadCategories: {} cols, sel='{}'",
-                 columns.size(), selectedColumnId);
     rebuildCategoryTabs_(columns);
 
     if (!selectedColumnId.empty()) {
@@ -100,10 +106,10 @@ void MainFrame::loadCategories(const std::vector<Column>& columns,
     } else if (!columns.empty() && selectedColumnId_.empty()) {
         selectedColumnId_ = columns[0].id_;
     }
-
     syncCategoryTabs_();
     Layout();
     Refresh();
+    spdlog::info("[MainFrame] {} categories loaded", columns.size());
 }
 
 void MainFrame::rebuildCategoryTabs_(const std::vector<Column>& columns) {
@@ -111,18 +117,26 @@ void MainFrame::rebuildCategoryTabs_(const std::vector<Column>& columns) {
     wxSizerItemList& items = categorySizer_->GetChildren();
     for (size_t i = items.size(); i > 0; --i) {
         auto* item = items[i - 1];
-        if (item->IsWindow()) item->GetWindow()->Destroy();
+        if (item->IsWindow() && item->GetWindow() != addCategoryBtn_) {
+            item->GetWindow()->Destroy();
+        }
     }
 
+    // 先添加标签，再在末尾追加 "+" 按钮
     for (const auto& col : columns) {
-        auto* btn = new wxToggleButton(mainPanel_, wxID_ANY,
+        auto* btn = new wxToggleButton(categoryScroll_, wxID_ANY,
                                         u8towx(col.name_),
                                         wxDefaultPosition, wxSize(80, 26));
         btn->Bind(wxEVT_TOGGLEBUTTON, &MainFrame::onCategoryButton_, this);
         categorySizer_->Add(btn, 0, wxALIGN_CENTER_VERTICAL | wxRIGHT, 2);
         categoryIds_.push_back(col.id_);
     }
+    // "+" 按钮始终在末尾
+    categorySizer_->Add(addCategoryBtn_, 0, wxALIGN_CENTER_VERTICAL | wxLEFT, 4);
+
     categorySizer_->Layout();
+    categoryScroll_->SetVirtualSize(categorySizer_->GetMinSize());
+    categoryScroll_->Layout();
 }
 
 void MainFrame::loadPhrases(const std::vector<Phrase>& phrases) {
@@ -130,12 +144,14 @@ void MainFrame::loadPhrases(const std::vector<Phrase>& phrases) {
 }
 
 void MainFrame::setOnCategorySelected(
-    std::function<void(const std::string&)> cb) {
-    onCategorySelected_ = std::move(cb);
-}
+    std::function<void(const std::string&)> cb) { onCategorySelected_ = std::move(cb); }
 
 void MainFrame::setOnAddCategory(std::function<void()> cb) {
     onAddCategoryCallback_ = std::move(cb);
+}
+
+void MainFrame::setOnSettings(std::function<void()> cb) {
+    onSettingsCallback_ = std::move(cb);
 }
 
 void MainFrame::setOnPhraseClick(
@@ -151,7 +167,6 @@ void MainFrame::setOnPhraseRightClick(
 }
 
 void MainFrame::showAtCenter() {
-    spdlog::info("[MainFrame] showAtCenter");
     Layout();
     SetSize(wxSize(kDefaultWidth_, kDefaultHeight_));
     const wxSize size = GetSize();
@@ -164,11 +179,7 @@ void MainFrame::showAtCenter() {
 #ifdef _WIN32
     ShowWindow(GetHandle(), SW_SHOWNOACTIVATE);
     ensureTopmost_();
-#else
-    Show(true);
 #endif
-    spdlog::info("[MainFrame] shown at ({},{}) {}x{}",
-                 GetPosition().x, GetPosition().y, size.x, size.y);
 }
 
 void MainFrame::showAtLastPosition() {
@@ -177,8 +188,13 @@ void MainFrame::showAtLastPosition() {
 #ifdef _WIN32
     ShowWindow(GetHandle(), SW_SHOWNOACTIVATE);
     ensureTopmost_();
-#else
-    Show(true);
+#endif
+}
+
+void MainFrame::ensureTopmost_() {
+#ifdef _WIN32
+    SetWindowPos(GetHandle(), HWND_TOPMOST, 0, 0, 0, 0,
+                 SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
 #endif
 }
 
@@ -209,13 +225,13 @@ void MainFrame::syncCategoryTabs_() {
     }
 }
 
-void MainFrame::onAddCategory_(wxCommandEvent& /*event*/) {
+void MainFrame::onAddCategory_(wxCommandEvent&) {
     if (onAddCategoryCallback_) onAddCategoryCallback_();
 }
-
-void MainFrame::onMinimize_(wxCommandEvent& /*event*/) {
-    spdlog::info("[MainFrame] minimize -> taskbar");
-    // —: 最小化到任务栏（临时加 WS_EX_APPWINDOW）
+void MainFrame::onSettings_(wxCommandEvent&) {
+    if (onSettingsCallback_) onSettingsCallback_();
+}
+void MainFrame::onMinimize_(wxCommandEvent&) {
 #ifdef _WIN32
     HWND hwnd = GetHandle();
     SetWindowLongPtr(hwnd, GWL_EXSTYLE,
@@ -223,34 +239,14 @@ void MainFrame::onMinimize_(wxCommandEvent& /*event*/) {
     ShowWindow(hwnd, SW_MINIMIZE);
 #endif
 }
+void MainFrame::onClose_(wxCommandEvent&) { Hide(); }
 
-void MainFrame::onClose_(wxCommandEvent& /*event*/) {
-    spdlog::info("[MainFrame] close -> hide to tray");
-    Hide();  // ×: 仅隐藏到托盘，无任务栏条目
-}
-
-// ═══════════════════════════════════════════
-// Z-order: 每次显示后重确认 topmost
-// ═══════════════════════════════════════════
-
-void MainFrame::ensureTopmost_() {
-#ifdef _WIN32
-    HWND hwnd = GetHandle();
-    SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0,
-                 SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
-#endif
-}
-
-// ═══════════════════════════════════════════
-// 拖动
-// ═══════════════════════════════════════════
-
+// ═══ 拖动 ═══
 void MainFrame::onPanelMouseDown_(wxMouseEvent& event) {
     dragging_ = true;
     dragStart_ = ClientToScreen(event.GetPosition());
     mainPanel_->CaptureMouse();
 }
-
 void MainFrame::onPanelMouseMove_(wxMouseEvent& event) {
     if (!dragging_) return;
     const wxPoint current = ClientToScreen(event.GetPosition());
@@ -258,21 +254,15 @@ void MainFrame::onPanelMouseMove_(wxMouseEvent& event) {
     dragStart_ = current;
     lastPosition_ = GetPosition();
 }
-
-void MainFrame::onPanelMouseUp_(wxMouseEvent& /*event*/) {
+void MainFrame::onPanelMouseUp_(wxMouseEvent&) {
     if (dragging_) {
         dragging_ = false;
         if (mainPanel_->HasCapture()) mainPanel_->ReleaseMouse();
     }
 }
-
-// ═══════════════════════════════════════════
-// 网格右键 → 新增常用语
-// ═══════════════════════════════════════════
-
 void MainFrame::onGridRightClick_(wxMouseEvent& event) {
-    const wxPoint screenPos = ClientToScreen(event.GetPosition());
-    if (onPhraseRightClick_) onPhraseRightClick_("", screenPos);
+    const wxPoint sp = ClientToScreen(event.GetPosition());
+    if (onPhraseRightClick_) onPhraseRightClick_("", sp);
 }
 
 } // namespace lp

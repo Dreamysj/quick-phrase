@@ -14,6 +14,8 @@ class MainFrame;
 class TrayManager;
 class IPhraseStore;
 class IInputService;
+class IHotkeyService;
+class IStorageService;
 
 /// IUIController 实现
 /// 持有 MainFrame、TrayManager，协调 UI 与各服务
@@ -27,6 +29,10 @@ public:
 
     /// 依赖注入：设置 input service
     void setInputService(IInputService* service) { inputService_ = service; }
+    /// 依赖注入：设置 hotkey service（供设置对话框使用）
+    void setHotkeyService(IHotkeyService* service) { hotkeyService_ = service; }
+    /// 依赖注入：设置 storage service（供设置对话框使用）
+    void setStorageService(IStorageService* service) { storageService_ = service; }
 
     // ── IUIController 接口 ──
     void showPopup() override;
@@ -55,12 +61,15 @@ private:
     void onEditPhrase_(const std::string& phraseId);
     void onDeletePhrase_(const std::string& phraseId);
     void onAddPhraseToCurrentCategory_();
+    void onSettings_();
 
     MainFrame* mainFrame_ = nullptr;
     TrayManager* trayManager_ = nullptr;
 
     IPhraseStore* phraseStore_ = nullptr;
     IInputService* inputService_ = nullptr;
+    IHotkeyService* hotkeyService_ = nullptr;
+    IStorageService* storageService_ = nullptr;
 
     std::function<void()> onShowPopup_;
     std::function<void()> onExitApp_;

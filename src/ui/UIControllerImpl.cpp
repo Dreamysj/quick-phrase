@@ -3,8 +3,11 @@
 #include "ui/TrayManager.h"
 #include "ui/ContextMenu.h"
 #include "ui/EditDialog.h"
+#include "ui/SettingsDialog.h"
 #include "ui/wx_encoding.h"
 #include "phrase/IPhraseStore.h"
+#include "hotkey/IHotkeyService.h"
+#include "storage/IStorageService.h"
 #include "input/IInputService.h"
 
 #include <wx/msgdlg.h>
@@ -57,6 +60,7 @@ void UIControllerImpl::showPopup() {
     mainFrame_->setOnCategorySelected(
         [this](const std::string& id) { onCategorySelected_(id); });
     mainFrame_->setOnAddCategory([this]() { onAddCategory_(); });
+    mainFrame_->setOnSettings([this]() { onSettings_(); });
     mainFrame_->setOnPhraseClick(
         [this](const std::string& id) { onPhraseClicked_(id); });
     mainFrame_->setOnPhraseRightClick(
@@ -87,6 +91,7 @@ void UIControllerImpl::showTrayIcon() {
     trayManager_->updateIcon(true);
     trayManager_->updateHotkeyMenuItem(true);
     trayManager_->setOnShowCallback([this]() { showPopup(); });
+    trayManager_->setOnSettingsCallback([this]() { onSettings_(); });
     trayManager_->setOnExitCallback([this]() {
         if (onExitApp_) onExitApp_();
     });
@@ -296,6 +301,42 @@ void UIControllerImpl::onAddPhraseToCurrentCategory_() {
         refreshGrid(colId);
         spdlog::info("[UICtrl] phrase added: id={}", p.id_);
     }
+}
+
+void UIControllerImpl::onSettings_() {
+    spdlog::info("[UICtrl] onSettings START");
+
+    // 获取当前配置
+    HotkeyConfig hotkeyCfg;
+    if (hotkeyService_) hotkeyCfg = hotkeyService_->getConfig();
+
+    std::string dataPath;
+    if (storageService_) dataPath = storageService_->getFilePath();
+
+    // 隐藏浮窗，避免遮挡设置对话框
+    mainFrame_->Hide();
+
+    SettingsDialog dlg(nullptr, hotkeyCfg, dataPath); // 独立窗口
+    if (dlg.ShowModal() == wxID_OK && dlg.isSaved()) {
+        // 保存热键
+        if (hotkeyService_) {
+            const auto& newCfg = dlg.getHotkeyConfig();
+            hotkeyService_->setHotkey(newCfg.modifiers_, newCfg.key_);
+            hotkeyService_->setEnabled(newCfg.enabled_);
+        }
+        // 保存路径
+        if (storageService_) {
+            storageService_->setFilePath(dlg.getDataPath());
+        }
+        // 通知托盘更新状态
+        if (hotkeyService_) {
+            updateTrayStatus(hotkeyService_->isEnabled());
+        }
+        spdlog::info("[UICtrl] settings saved");
+    }
+
+    // 恢复浮窗
+    mainFrame_->showAtLastPosition();
 }
 
 } // namespace lp

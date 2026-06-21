@@ -57,6 +57,7 @@ if(TARGET wx::core)
         src/ui/UIControllerImpl.cpp
         src/ui/ContextMenu.cpp
         src/ui/EditDialog.cpp
+        src/ui/SettingsDialog.cpp
     )
 
     set(APP_HEADERS
@@ -68,6 +69,7 @@ if(TARGET wx::core)
         src/ui/UIControllerImpl.h
         src/ui/ContextMenu.h
         src/ui/EditDialog.h
+        src/ui/SettingsDialog.h
     )
 
     add_executable(LightPhrase WIN32 ${APP_SOURCES} ${APP_HEADERS})

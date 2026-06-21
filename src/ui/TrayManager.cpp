@@ -30,6 +30,10 @@ void TrayManager::setOnToggleHotkeyCallback(std::function<void()> callback) {
     onToggleHotkey_ = std::move(callback);
 }
 
+void TrayManager::setOnSettingsCallback(std::function<void()> callback) {
+    onSettings_ = std::move(callback);
+}
+
 void TrayManager::updateIcon(bool hotkeyEnabled) {
     // 使用内建图标作为托盘图标
     // 实际部署时替换为自定义 .ico 文件
@@ -57,6 +61,8 @@ wxMenu* TrayManager::CreatePopupMenu() {
     popupMenu_ = new wxMenu();
     popupMenu_->Append(wxID_HIGHEST + 1, L"显示主界面");
     popupMenu_->AppendSeparator();
+    popupMenu_->Append(wxID_HIGHEST + 4, L"设置");
+    popupMenu_->AppendSeparator();
     toggleHotkeyItem_ = popupMenu_->Append(
         wxID_HIGHEST + 2, L"暂停快捷键");
     popupMenu_->AppendSeparator();
@@ -66,6 +72,10 @@ wxMenu* TrayManager::CreatePopupMenu() {
     Bind(wxEVT_MENU, [this](wxCommandEvent&) {
         if (onShow_) onShow_();
     }, wxID_HIGHEST + 1);
+
+    Bind(wxEVT_MENU, [this](wxCommandEvent&) {
+        if (onSettings_) onSettings_();
+    }, wxID_HIGHEST + 4);
 
     Bind(wxEVT_MENU, [this](wxCommandEvent&) {
         if (onToggleHotkey_) onToggleHotkey_();

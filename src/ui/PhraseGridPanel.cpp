@@ -40,7 +40,7 @@ void PhraseGridPanel::loadPhrases(const std::vector<Phrase>& phrases) {
                                      wxSize(kButtonWidth_, kButtonHeight_),
                                      wxBU_LEFT);
             btn->SetToolTip(u8towx(phrase.text_));
-            gridSizer_->Add(btn, 0, wxEXPAND | wxALL, 2);
+            gridSizer_->Add(btn, 0, wxALIGN_LEFT | wxALL, 2);
 
             btn->Bind(wxEVT_BUTTON, &PhraseGridPanel::onButtonClick_, this);
             btn->Bind(wxEVT_RIGHT_UP, &PhraseGridPanel::onButtonRightClick_, this);
@@ -68,7 +68,7 @@ void PhraseGridPanel::addPlusCard_() {
                                   wxSize(kButtonWidth_, kButtonHeight_));
     plusBtn->SetToolTip(L"新增常用语");
     plusBtn->Bind(wxEVT_BUTTON, &PhraseGridPanel::onButtonClick_, this);
-    gridSizer_->Add(plusBtn, 0, wxEXPAND | wxALL, 2);
+    gridSizer_->Add(plusBtn, 0, wxALIGN_LEFT | wxALL, 2);
 
     buttons_.push_back(plusBtn);
     phraseIds_.push_back("");       // 空 ID → 新增
@@ -128,12 +128,15 @@ std::string PhraseGridPanel::truncateText_(const std::string& text) {
 }
 
 void PhraseGridPanel::recalcScroll_() {
+    static constexpr int kVisibleRows = 2;
     const int rows = static_cast<int>(
         (buttons_.size() + kColumns_ - 1) / kColumns_);
     const int totalHeight = rows * (kButtonHeight_ + 4);
-    const int targetHeight = std::min(totalHeight, 200);
+    const int fixedHeight = kVisibleRows * (kButtonHeight_ + 4);
     SetVirtualSize(kButtonWidth_ * kColumns_ + 20, totalHeight);
-    SetMinSize(wxSize(kButtonWidth_ * kColumns_ + 20, targetHeight));
+    SetMinSize(wxSize(kButtonWidth_ * kColumns_ + 20,
+                       std::min(totalHeight, fixedHeight)));
+    SetMaxSize(wxSize(-1, fixedHeight));
 }
 
 } // namespace lp

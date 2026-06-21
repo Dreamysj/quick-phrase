@@ -22,6 +22,9 @@ public:
     /// 设置"切换热键启用状态"回调
     void setOnToggleHotkeyCallback(std::function<void()> callback);
 
+    /// 设置"打开设置"回调
+    void setOnSettingsCallback(std::function<void()> callback);
+
     /// 更新托盘图标（启用/暂停状态）
     void updateIcon(bool hotkeyEnabled);
 
@@ -37,6 +40,7 @@ private:
     std::function<void()> onShow_;
     std::function<void()> onExit_;
     std::function<void()> onToggleHotkey_;
+    std::function<void()> onSettings_;
 
     wxMenu* popupMenu_ = nullptr;
     wxMenuItem* toggleHotkeyItem_ = nullptr;
