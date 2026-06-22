@@ -3,7 +3,14 @@ build/
 build_*/
 cmake-build-*/
 out/
-release/
+# 发布产物（保留配置文件和说明）
+release/*
+!release/.gitkeep
+!release/README.md
+!release/CHANGELOG.md
+
+# 发行版 ZIP 包
+LightPhrase-v*.zip
 
 # IDE
 .idea/

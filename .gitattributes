@@ -1,0 +1,31 @@
+# 源码文件 — CRLF (Windows)
+*.cpp    text eol=crlf
+*.h      text eol=crlf
+*.rc     text eol=crlf
+*.cmake  text eol=crlf
+CMakeLists.txt text eol=crlf
+
+# 脚本文件 — LF (Unix)
+*.py     text eol=lf
+*.sh     text eol=lf
+*.bat    text eol=crlf
+
+# 文档与配置 — LF
+*.md     text eol=lf
+*.json   text eol=lf
+*.yml    text eol=lf
+.yaml    text eol=lf
+LICENSE  text eol=lf
+.gitignore text eol=lf
+.gitattributes text eol=lf
+.gitkeep text eol=lf
+
+# 二进制文件
+*.exe    binary
+*.lib    binary
+*.dll    binary
+*.pdb    binary
+*.obj    binary
+*.ico    binary
+*.png    binary
+*.ninja* binary

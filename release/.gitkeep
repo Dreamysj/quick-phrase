@@ -1,0 +1,36 @@
+# LightPhrase Release Configuration
+# 此文件用于保持 release/ 目录在 Git 中可追踪
+# 实际的 .exe 文件通过 .gitignore 排除
+
+[version]
+number = 0.1.0
+codename = initial
+release_date = 2026-06-22
+
+[build]
+compiler = MSVC 19.51.36246.0 (Visual Studio 2026)
+cxx_standard = C++17
+architecture = x64
+build_type = Release
+optimization = /O2
+runtime = MultiThreadedDebugDLL (/MDd)
+generator = Ninja
+
+[cmake]
+configure_cmd = cmake -B build_release -S . -G "Ninja" -DCMAKE_BUILD_TYPE=Release -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreadedDebugDLL
+build_cmd = cmake --build build_release --config Release
+
+[dependencies]
+wxwidgets = 3.3 (static, Debug lib)
+spdlog = 1.15.2
+nlohmann_json = 3.11.3
+catch2 = 3.8.0 (test only)
+
+[tests]
+test_phrase = 247 assertions, 9 test cases
+test_storage = 23 assertions, 7 test cases
+
+[notes]
+# wxWidgets 预编译库仅有 Debug 版本 (wxmsw33ud, /MDd 运行时)
+# 通过 CMAKE_MSVC_RUNTIME_LIBRARY=MultiThreadedDebugDLL 保持 ABI 兼容
+# 代码优化仍为 /O2（Release 级别）
