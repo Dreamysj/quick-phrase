@@ -62,6 +62,9 @@ private:
     void onDeletePhrase_(const std::string& phraseId);
     void onAddPhraseToCurrentCategory_();
     void onSettings_();
+    void onCategoryRightClicked_(const std::string& colId, const wxPoint& pos);
+    void onRenameCategory_(const std::string& colId);
+    void onDeleteCategory_(const std::string& colId);
 
     MainFrame* mainFrame_ = nullptr;
     TrayManager* trayManager_ = nullptr;

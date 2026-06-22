@@ -59,6 +59,10 @@ void UIControllerImpl::showPopup() {
     mainFrame_->setOnCategorySelected(
         [this](const std::string& id) { onCategorySelected_(id); });
     mainFrame_->setOnAddCategory([this]() { onAddCategory_(); });
+    mainFrame_->setOnCategoryRightClick(
+        [this](const std::string& id, const wxPoint& pos) {
+            onCategoryRightClicked_(id, pos);
+        });
     mainFrame_->setOnSettings([this]() { onSettings_(); });
     mainFrame_->setOnPhraseClick(
         [this](const std::string& id) { onPhraseClicked_(id); });
@@ -328,6 +332,85 @@ void UIControllerImpl::onSettings_() {
 
     // 恢复浮窗
     mainFrame_->showAtLastPosition();
+}
+
+// ═══════════════════════════════════════════
+// 分类右键菜单
+// ═══════════════════════════════════════════
+
+void UIControllerImpl::onCategoryRightClicked_(const std::string& colId,
+                                                const wxPoint& pos) {
+    spdlog::info("[UICtrl] category rightClick: {}", colId);
+    wxMenu menu;
+    menu.Append(wxID_HIGHEST + 20, L"重命名");
+    menu.Append(wxID_HIGHEST + 21, L"删除");
+    menu.AppendSeparator();
+    menu.Append(wxID_CANCEL, L"取消");
+
+    mainFrame_->Bind(wxEVT_MENU,
+        [this, colId](wxCommandEvent&) { onRenameCategory_(colId); },
+        wxID_HIGHEST + 20);
+    mainFrame_->Bind(wxEVT_MENU,
+        [this, colId](wxCommandEvent&) { onDeleteCategory_(colId); },
+        wxID_HIGHEST + 21);
+
+    mainFrame_->PopupMenu(&menu, pos);
+}
+
+void UIControllerImpl::onRenameCategory_(const std::string& colId) {
+    if (!phraseStore_) return;
+    // 查找当前名称
+    std::string oldName;
+    for (const auto& c : phraseStore_->getColumns()) {
+        if (c.id_ == colId) { oldName = c.name_; break; }
+    }
+
+    EditDialog dlg(nullptr, "重命名分类", oldName);
+    if (dlg.ShowModal() == wxID_OK && dlg.isSaved()) {
+        const std::string newName = dlg.getText();
+        if (phraseStore_->renameColumn(colId, newName)) {
+            const auto cols = phraseStore_->getColumns();
+            mainFrame_->loadCategories(cols, colId);
+            refreshGrid(colId);
+            spdlog::info("[UICtrl] category {} renamed to {}", colId, newName);
+        } else {
+            wxMessageBox(L"重命名失败（名称不能为空）",
+                         L"提示", wxOK | wxICON_WARNING);
+        }
+    }
+}
+
+void UIControllerImpl::onDeleteCategory_(const std::string& colId) {
+    if (!phraseStore_) return;
+    const auto cols = phraseStore_->getColumns();
+    if (cols.size() <= 3) {  // 3 = kMinColumns
+        wxMessageBox(L"至少保留 3 个分类，无法删除",
+                     L"提示", wxOK | wxICON_WARNING);
+        return;
+    }
+
+    // 确认对话框
+    const int answer = wxMessageBox(
+        L"删除此分类将同时删除其中所有常用语。确定继续？",
+        L"确认删除", wxYES_NO | wxICON_WARNING);
+
+    if (answer == wxYES) {
+        // 切换到相邻分类
+        std::string nextColId;
+        for (size_t i = 0; i < cols.size(); ++i) {
+            if (cols[i].id_ == colId) {
+                if (i + 1 < cols.size()) nextColId = cols[i + 1].id_;
+                else if (i > 0)           nextColId = cols[i - 1].id_;
+                break;
+            }
+        }
+
+        phraseStore_->deleteColumn(colId);
+        const auto updated = phraseStore_->getColumns();
+        mainFrame_->loadCategories(updated, nextColId);
+        refreshGrid(nextColId);
+        spdlog::info("[UICtrl] category {} deleted", colId);
+    }
 }
 
 } // namespace lp

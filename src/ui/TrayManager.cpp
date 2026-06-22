@@ -2,6 +2,8 @@
 
 #include <wx/icon.h>
 #include <wx/artprov.h>
+#include <wx/stdpaths.h>
+#include <wx/filename.h>
 #include <spdlog/spdlog.h>
 
 namespace lp {
@@ -36,8 +38,9 @@ void TrayManager::setOnSettingsCallback(std::function<void()> callback) {
 
 void TrayManager::updateIcon(bool hotkeyEnabled) {
     wxIcon icon;
-    // 优先加载自定义图标
-    if (!icon.LoadFile("png/app图标.png", wxBITMAP_TYPE_PNG)) {
+    // 使用 exe 所在目录的绝对路径，避免工作目录变化导致加载失败
+    wxString exeDir = wxFileName(wxStandardPaths::Get().GetExecutablePath()).GetPath();
+    if (!icon.LoadFile(exeDir + "/png/app图标.png", wxBITMAP_TYPE_PNG)) {
         // 加载失败时退回内建占位符
         icon.CopyFromBitmap(wxArtProvider::GetBitmap(
             hotkeyEnabled ? wxART_EXECUTABLE_FILE : wxART_TIP,

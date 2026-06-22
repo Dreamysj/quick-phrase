@@ -35,6 +35,8 @@ public:
     void setOnPhraseClick(std::function<void(const std::string&)> cb);
     void setOnPhraseRightClick(
         std::function<void(const std::string&, const wxPoint&)> cb);
+    void setOnCategoryRightClick(
+        std::function<void(const std::string&, const wxPoint&)> cb);
 
     void showAtCenter();
     void showAtLastPosition();
@@ -44,6 +46,7 @@ private:
     void buildUI_();
     void onCategoryButton_(wxCommandEvent& event);
     void onAddCategory_(wxCommandEvent& event);
+    void onCategoryRightClick_(wxMouseEvent& event);
     void onSettings_(wxCommandEvent& event);
     void onMinimize_(wxCommandEvent& event);
     void onClose_(wxCommandEvent& event);
@@ -79,6 +82,7 @@ private:
     std::function<void()> onSettingsCallback_;
     std::function<void(const std::string&)> onPhraseClick_;
     std::function<void(const std::string&, const wxPoint&)> onPhraseRightClick_;
+    std::function<void(const std::string&, const wxPoint&)> onCategoryRightClickCb_;
 
     static constexpr int kDefaultWidth_ = 530;
     static constexpr int kDefaultHeight_ = 182;

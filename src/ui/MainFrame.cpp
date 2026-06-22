@@ -94,7 +94,6 @@ void MainFrame::buildUI_() {
     mainPanel_ = new wxPanel(this, wxID_ANY);
 
     auto* mainSizer = new wxBoxSizer(wxVERTICAL);
-    mainSizer->AddStretchSpacer();
 
     // 分隔线
     auto* sep = new wxStaticLine(mainPanel_, wxID_ANY);
@@ -145,6 +144,7 @@ void MainFrame::rebuildCategoryTabs_(const std::vector<Column>& columns) {
                                         u8towx(col.name_),
                                         wxDefaultPosition, wxSize(80, 26));
         btn->Bind(wxEVT_TOGGLEBUTTON, &MainFrame::onCategoryButton_, this);
+        btn->Bind(wxEVT_RIGHT_UP, &MainFrame::onCategoryRightClick_, this);
         btn->SetBackgroundColour(wxColour(0, 120, 215));
         categorySizer_->Add(btn, 0, wxALIGN_CENTER_VERTICAL | wxRIGHT, 2);
         categoryIds_.push_back(col.id_);
@@ -175,6 +175,11 @@ void MainFrame::setOnPhraseRightClick(
     std::function<void(const std::string&, const wxPoint&)> cb) {
     onPhraseRightClick_ = cb;
     phraseGrid_->setOnPhraseRightClick(cb);
+}
+
+void MainFrame::setOnCategoryRightClick(
+    std::function<void(const std::string&, const wxPoint&)> cb) {
+    onCategoryRightClickCb_ = std::move(cb);
 }
 
 void MainFrame::showAtCenter() {
@@ -259,6 +264,26 @@ void MainFrame::syncCategoryTabs_() {
 void MainFrame::onAddCategory_(wxCommandEvent&) {
     if (onAddCategoryCallback_) onAddCategoryCallback_();
 }
+
+void MainFrame::onCategoryRightClick_(wxMouseEvent& event) {
+    for (size_t i = 0; i < categoryIds_.size(); ++i) {
+        if (i < categorySizer_->GetItemCount()) {
+            auto* item = categorySizer_->GetItem(i);
+            if (item && item->IsWindow()
+                && item->GetWindow()->GetId() == event.GetId()) {
+                const wxPoint sp = item->GetWindow()->ClientToScreen(
+                    event.GetPosition());
+                spdlog::info("[MainFrame] category rightClick: {}",
+                             categoryIds_[i]);
+                if (onCategoryRightClickCb_) {
+                    onCategoryRightClickCb_(categoryIds_[i], sp);
+                }
+                return;
+            }
+        }
+    }
+}
+
 void MainFrame::onSettings_(wxCommandEvent&) {
     if (onSettingsCallback_) onSettingsCallback_();
 }
