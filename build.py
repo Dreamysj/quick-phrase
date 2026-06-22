@@ -27,6 +27,7 @@ ROOT = Path(__file__).resolve().parent
 # ── 默认配置 ──
 VS_VCVARS = r"D:\Visual Studio 2026\VC\Auxiliary\Build\vcvars64.bat"
 NINJA_EXE = r"E:\total_program\program_else\vcpkg\vcpkg\downloads\tools\ninja\ninja.exe"
+VCPKG_ROOT = r"E:\total_program\program_else\vcpkg\vcpkg"
 PROJECT_NAME = "LightPhrase"
 VERSION = "0.1.0"
 
@@ -76,7 +77,7 @@ def get_ninja_path(env: dict) -> str:
     return "ninja"  # fallback
 
 
-def cmake_configure(build_dir: str, build_type: str, env: dict) -> bool:
+def cmake_configure(build_dir: str, build_type: str, env: dict, use_vcpkg: bool = False) -> bool:
     """CMake 配置"""
     build_path = ROOT / build_dir
     ninja = get_ninja_path(env)
@@ -90,8 +91,16 @@ def cmake_configure(build_dir: str, build_type: str, env: dict) -> bool:
         f"-DCMAKE_BUILD_TYPE={build_type}",
     ]
 
-    if build_type == "Release":
-        # wxWidgets 为 Debug 预编译库 (/MDd)，强制使用 Debug 运行时
+    if use_vcpkg:
+        toolchain = f"{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake"
+        if os.path.exists(toolchain):
+            cmake_args.append(f"-DCMAKE_TOOLCHAIN_FILE={toolchain}")
+            cmake_args.append("-DVCPKG_TARGET_TRIPLET=x64-windows")
+            print(f"[INFO] Using vcpkg toolchain: {VCPKG_ROOT}")
+        else:
+            print(f"[WARN] vcpkg not found at {VCPKG_ROOT}, falling back to local deps")
+    elif build_type == "Release":
+        # 本地预编译 wxWidgets 为 Debug 版本 (/MDd)，强制使用 Debug 运行时
         cmake_args.append("-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreadedDebugDLL")
 
     return run(cmake_args, env=env)
@@ -192,6 +201,7 @@ Examples:
     parser.add_argument("--test", action="store_true", help="Run tests after build")
     parser.add_argument("--package", action="store_true", help="Package release ZIP after build")
     parser.add_argument("--clean", action="store_true", help="Clean build directories before build")
+    parser.add_argument("--vcpkg", action="store_true", help="Use vcpkg toolchain for dependencies")
     args = parser.parse_args()
 
     build_type = "Release" if args.release else "Debug"
@@ -213,7 +223,7 @@ Examples:
     # CMake 配置
     step = 2 if not args.clean else 3
     print(f"\n[{step}/4] CMake Configure ({build_type})...")
-    if not cmake_configure(build_dir, build_type, env):
+    if not cmake_configure(build_dir, build_type, env, use_vcpkg=args.vcpkg):
         print("[FAIL] CMake configure failed")
         sys.exit(1)
 

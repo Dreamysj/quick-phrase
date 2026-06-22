@@ -22,6 +22,9 @@ LightPhrase-v*.zip
 vcpkg_installed/
 packages/
 
+# wxWidgets 预编译库（通过 vcpkg 获取，不纳入 git）
+thirdparty/wxWidgets/lib/vc_x64_lib/*.lib
+
 # 运行时产物
 *.log
 *.tmp

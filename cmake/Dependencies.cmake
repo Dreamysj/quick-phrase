@@ -1,6 +1,6 @@
 # ═══════════════════════════════════════════════════════
 # LightPhrase 依赖管理
-# 第三方库放在 thirdparty/ 目录下，项目自包含
+# 优先通过 vcpkg 获取依赖，其次使用 thirdparty/ 本地副本
 # ═══════════════════════════════════════════════════════
 
 set(LP_THIRDPARTY "${CMAKE_CURRENT_SOURCE_DIR}/thirdparty")
@@ -50,14 +50,25 @@ if(NOT TARGET Catch2::Catch2WithMain)
     endif()
 endif()
 
-# ── wxWidgets（预编译静态库，MSBuild 构建） ──
+# ── wxWidgets ──
+# 方式 1：通过 vcpkg 安装（推荐）
+#   vcpkg install wxwidgets:x64-windows
+# 方式 2：本地预编译库（thirdparty/wxWidgets/lib/vc_x64_lib/）
+#   需自行提供 wxbase33ud.lib 和 wxmsw33ud_core.lib
+
 set(WX_DIR "${LP_THIRDPARTY}/wxWidgets")
 set(WX_LIB_DIR "${WX_DIR}/lib/vc_x64_lib")
 set(WX_INCLUDE_DIR "${WX_DIR}/include")
-set(WX_SETUP_DIR "${WX_LIB_DIR}/mswud")
 
-if(EXISTS "${WX_LIB_DIR}/wxbase33ud.lib" AND EXISTS "${WX_LIB_DIR}/wxmsw33ud_core.lib")
+# 方案 A：vcpkg（当使用 vcpkg toolchain 时自动生效）
+find_package(wxWidgets CONFIG QUIET)
+if(TARGET wx::core)
+    message(STATUS "wxWidgets found via vcpkg/cmake config")
+
+# 方案 B：本地预编译 Debug 静态库
+elseif(EXISTS "${WX_LIB_DIR}/wxbase33ud.lib" AND EXISTS "${WX_LIB_DIR}/wxmsw33ud_core.lib")
     message(STATUS "Using pre-built wxWidgets from ${WX_LIB_DIR}")
+    set(WX_SETUP_DIR "${WX_LIB_DIR}/mswud")
 
     add_library(wx::base STATIC IMPORTED)
     set_target_properties(wx::base PROPERTIES
@@ -69,14 +80,16 @@ if(EXISTS "${WX_LIB_DIR}/wxbase33ud.lib" AND EXISTS "${WX_LIB_DIR}/wxmsw33ud_cor
         IMPORTED_LOCATION "${WX_LIB_DIR}/wxmsw33ud_core.lib"
     )
 
-    set(WX_INCLUDES "${WX_INCLUDE_DIR}" "${WX_SETUP_DIR}")
     set_target_properties(wx::core wx::base PROPERTIES
         INTERFACE_INCLUDE_DIRECTORIES "${WX_INCLUDE_DIR};${WX_SETUP_DIR}"
     )
     target_link_libraries(wx::core INTERFACE wx::base)
-    message(STATUS "wxWidgets imported successfully")
+    message(STATUS "wxWidgets imported from local pre-built libs")
+
 else()
-    message(WARNING "wxWidgets pre-built libs not found in ${WX_LIB_DIR}")
+    message(WARNING "wxWidgets not found. Options:")
+    message(WARNING "  1) vcpkg install wxwidgets:x64-windows")
+    message(WARNING "  2) Place wxbase33ud.lib + wxmsw33ud_core.lib in ${WX_LIB_DIR}")
 endif()
 
 add_library(lp_wxwidgets INTERFACE)

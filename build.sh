@@ -21,6 +21,7 @@ VERSION="0.1.0"
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 VS_VCVARS="D:\\Visual Studio 2026\\VC\\Auxiliary\\Build\\vcvars64.bat"
 NINJA_EXE="E:\\total_program\\program_else\\vcpkg\\vcpkg\\downloads\\tools\\ninja\\ninja.exe"
+VCPKG_ROOT="E:\\total_program\\program_else\\vcpkg\\vcpkg"
 
 # ── 颜色 ──
 RED='\033[0;31m'
@@ -35,15 +36,17 @@ BUILD_DIR="build"
 RUN_TESTS=false
 DO_PACKAGE=false
 DO_CLEAN=false
+USE_VCPKG=false
 
 for arg in "$@"; do
     case "$arg" in
         release) BUILD_TYPE="Release"; BUILD_DIR="build_release" ;;
+        --vcpkg) USE_VCPKG=true ;;
         --test)  RUN_TESTS=true ;;
         --package) DO_PACKAGE=true ;;
         --clean) DO_CLEAN=true ;;
         --help|-h)
-            echo "Usage: $0 [release] [--test] [--package] [--clean]"
+            echo "Usage: $0 [release] [--vcpkg] [--test] [--package] [--clean]"
             exit 0
             ;;
     esac
@@ -81,7 +84,12 @@ CMAKE_ARGS=(
     "-DCMAKE_BUILD_TYPE=${BUILD_TYPE}"
 )
 
-if [ "$BUILD_TYPE" = "Release" ]; then
+if [ "$USE_VCPKG" = true ]; then
+    VCPKG_TOOLCHAIN="$VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake"
+    CMAKE_ARGS+=("-DCMAKE_TOOLCHAIN_FILE=$VCPKG_TOOLCHAIN")
+    CMAKE_ARGS+=("-DVCPKG_TARGET_TRIPLET=x64-windows")
+    echo -e "  [INFO] Using vcpkg toolchain: $VCPKG_ROOT"
+elif [ "$BUILD_TYPE" = "Release" ]; then
     CMAKE_ARGS+=("-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreadedDebugDLL")
 fi
 

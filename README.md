@@ -28,17 +28,44 @@
 
 ## 🔧 构建
 
-### 依赖
+### 前置准备：获取 wxWidgets
 
-- Visual Studio 2026 (含 MSVC 19.51+)
+> ⚠️ **wxWidgets 不包含在源码中**（文件过大，约 315 MB），构建前需手动获取。
+
+**方式一：官方预编译包（推荐）**
+
+1. 访问 [wxWidgets 3.3.0 Release](https://github.com/wxWidgets/wxWidgets/releases/tag/v3.3.0)
+2. 下载以下文件：
+   - `wxMSW-3.3.0_vc14x_x64_Dev.7z` — 开发包（头文件 + 导入库）
+   - `wxMSW-3.3.0_vc14x_x64_ReleaseDLL.7z` — 运行时 DLL
+3. 解压后，将静态库文件放入以下目录：
+   ```
+   thirdparty/wxWidgets/lib/vc_x64_lib/
+   ├── wxbase33ud.lib        (≈ 71 MB, Debug base)
+   └── wxmsw33ud_core.lib    (≈ 244 MB, Debug core)
+   ```
+4. 头文件已包含在 `thirdparty/wxWidgets/include/` 中，无需额外操作
+
+**方式二：vcpkg**
+
+```bash
+# 安装 wxWidgets（动态库 + /MD 运行时）
+vcpkg install wxwidgets:x64-windows
+
+# 构建时使用 --vcpkg 标志
+python build.py --release --vcpkg
+```
+
+### 构建环境
+
+- Visual Studio 2022/2026 (含 MSVC)
 - CMake 3.20+
-- Ninja (通过 vcpkg 或独立安装)
+- Ninja
 
-第三方库已自包含在 `thirdparty/` 目录中：
+其他依赖已自包含在 `thirdparty/` 中：
 
 | 库 | 版本 | 说明 |
 |----|------|------|
-| wxWidgets | 3.3 | GUI 框架（预编译静态库） |
 | spdlog | 1.15.2 | 日志库 |
 | nlohmann/json | 3.11.3 | JSON 解析 |
 | Catch2 | 3.8.0 | 测试框架 |
@@ -46,10 +73,10 @@
 ### 快速开始
 
 ```bash
-# Python（推荐，跨平台）
+# Python（推荐）
 python build.py              # Debug 构建
 python build.py --release    # Release 构建
-python build.py --release --package   # Release + 打包 ZIP
+python build.py --release --vcpkg --package  # vcpkg 模式 + 打包 ZIP
 
 # Bash (Git Bash / WSL)
 ./build.sh                   # Debug 构建
@@ -66,20 +93,28 @@ make release                  # Release 构建
 # 设置 VS 环境
 call "D:\Visual Studio 2026\VC\Auxiliary\Build\vcvars64.bat"
 
-# Release 构建
+# 本地预编译库模式（需先放置 wxWidgets .lib）
 cmake -B build_release -S . -G "Ninja" \
     -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreadedDebugDLL
 cmake --build build_release --config Release
 
+# vcpkg 模式
+cmake -B build_release -S . -G "Ninja" \
+    -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_TOOLCHAIN_FILE=<vcpkg_root>/scripts/buildsystems/vcpkg.cmake \
+    -DVCPKG_TARGET_TRIPLET=x64-windows
+cmake --build build_release --config Release
+
 # 运行测试
-build_release/test_phrase.exe
-build_release/test_storage.exe
+build_release/test_phrase.exe    # 247 断言 / 9 用例
+build_release/test_storage.exe   # 23 断言 / 7 用例
 ```
 
-> **注意**：wxWidgets 预编译库为 Debug 版本（`/MDd` 运行时），因此通过
-> `CMAKE_MSVC_RUNTIME_LIBRARY=MultiThreadedDebugDLL` 保持 ABI 兼容，
-> 同时使用 `/O2` 进行代码优化。
+> **注意**：本地预编译 wxWidgets 库为 Debug 版本（`/MDd` 运行时），
+> 因此 Release 构建通过 `CMAKE_MSVC_RUNTIME_LIBRARY=MultiThreadedDebugDLL`
+> 保持 ABI 兼容，同时使用 `/O2` 进行代码优化。
+> vcpkg 模式下无需此设置。
 
 ## 📁 项目结构
 

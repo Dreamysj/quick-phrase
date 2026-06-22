@@ -7,9 +7,7 @@
     {
       "name": "wxwidgets",
       "default-features": false
-    },
-    "spdlog",
-    "nlohmann-json"
+    }
   ],
   "builtin-baseline": "fe1cde61e971d53c9687cf9a46308f8f55da19fa"
 }
