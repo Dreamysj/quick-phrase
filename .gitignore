@@ -12,7 +12,9 @@ release/*
 # 发行版 ZIP 包
 LightPhrase-v*.zip
 
-# IDE
+# IDE / Agent / 项目管理（个人配置，不纳入仓库）
+.claude/
+.harness/
 .idea/
 .vscode/
 *.user
