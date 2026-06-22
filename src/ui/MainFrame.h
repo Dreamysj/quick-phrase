@@ -61,7 +61,8 @@ private:
     void syncCategoryTabs_();
 
     wxPanel* mainPanel_ = nullptr;
-    wxPanel* topBarPanel_ = nullptr;
+    wxPanel* titleBar_ = nullptr;       // 纯蓝空拖动栏
+    wxPanel* controlBar_ = nullptr;     // 白色控件行
     wxScrolledWindow* categoryScroll_ = nullptr;
     wxBoxSizer* categorySizer_ = nullptr;
     PhraseGridPanel* phraseGrid_ = nullptr;

@@ -41,56 +41,58 @@ MainFrame::MainFrame()
 }
 
 void MainFrame::buildUI_() {
-    // ═══ 蓝色顶栏 — 独立面板，仅此处可拖动 ═══
-    topBarPanel_ = new wxPanel(this, wxID_ANY);
-    topBarPanel_->SetBackgroundColour(wxColour(0, 120, 215));
-    topBarPanel_->SetMinSize(wxSize(-1, 36));
+    // ═══ 第 1 层：纯蓝色拖动栏（无控件） ═══
+    titleBar_ = new wxPanel(this, wxID_ANY);
+    titleBar_->SetBackgroundColour(wxColour(0, 120, 215));
+    titleBar_->SetMinSize(wxSize(-1, 22));
+    titleBar_->Bind(wxEVT_LEFT_DOWN, &MainFrame::onPanelMouseDown_, this);
+    titleBar_->Bind(wxEVT_MOTION, &MainFrame::onPanelMouseMove_, this);
+    titleBar_->Bind(wxEVT_LEFT_UP, &MainFrame::onPanelMouseUp_, this);
 
-    topBarPanel_->Bind(wxEVT_LEFT_DOWN, &MainFrame::onPanelMouseDown_, this);
-    topBarPanel_->Bind(wxEVT_MOTION, &MainFrame::onPanelMouseMove_, this);
-    topBarPanel_->Bind(wxEVT_LEFT_UP, &MainFrame::onPanelMouseUp_, this);
+    // ═══ 第 2 层：白色控件行 ═══
+    controlBar_ = new wxPanel(this, wxID_ANY);
+    controlBar_->SetMinSize(wxSize(-1, 36));
 
     auto* topBar = new wxBoxSizer(wxHORIZONTAL);
 
     // 分类滚动容器
-    categoryScroll_ = new wxScrolledWindow(topBarPanel_, wxID_ANY,
+    categoryScroll_ = new wxScrolledWindow(controlBar_, wxID_ANY,
         wxDefaultPosition, wxDefaultSize, wxHSCROLL);
     categoryScroll_->SetScrollRate(10, 0);
     categoryScroll_->SetMinSize(wxSize(-1, 46));
-    categoryScroll_->SetBackgroundColour(wxColour(0, 120, 215));
     categorySizer_ = new wxBoxSizer(wxHORIZONTAL);
     categoryScroll_->SetSizer(categorySizer_);
     topBar->Add(categoryScroll_, 1, wxEXPAND | wxRIGHT, 4);
 
     // 新增分类按钮
-    addCategoryBtn_ = new wxButton(topBarPanel_, wxID_ANY, L"+",
+    addCategoryBtn_ = new wxButton(controlBar_, wxID_ANY, L"+",
                                     wxDefaultPosition, wxSize(22, 22));
     addCategoryBtn_->SetToolTip(L"新增分类");
     addCategoryBtn_->Bind(wxEVT_BUTTON, &MainFrame::onAddCategory_, this);
     topBar->Add(addCategoryBtn_, 0, wxALIGN_CENTER_VERTICAL | wxLEFT, 4);
 
     // 固定右侧按钮
-    settingsBtn_ = new wxButton(topBarPanel_, wxID_ANY, L"⚙",
+    settingsBtn_ = new wxButton(controlBar_, wxID_ANY, L"⚙",
                                  wxDefaultPosition, wxSize(24, 22));
     settingsBtn_->SetToolTip(L"设置");
     settingsBtn_->Bind(wxEVT_BUTTON, &MainFrame::onSettings_, this);
     topBar->Add(settingsBtn_, 0, wxALIGN_CENTER_VERTICAL | wxLEFT, 2);
 
-    minimizeBtn_ = new wxButton(topBarPanel_, wxID_ANY, L"—",
+    minimizeBtn_ = new wxButton(controlBar_, wxID_ANY, L"—",
                                  wxDefaultPosition, wxSize(24, 22));
     minimizeBtn_->SetToolTip(L"最小化到任务栏");
     minimizeBtn_->Bind(wxEVT_BUTTON, &MainFrame::onMinimize_, this);
     topBar->Add(minimizeBtn_, 0, wxALIGN_CENTER_VERTICAL | wxLEFT, 2);
 
-    closeBtn_ = new wxButton(topBarPanel_, wxID_ANY, L"×",
+    closeBtn_ = new wxButton(controlBar_, wxID_ANY, L"×",
                               wxDefaultPosition, wxSize(24, 22));
     closeBtn_->SetToolTip(L"关闭到托盘");
     closeBtn_->Bind(wxEVT_BUTTON, &MainFrame::onClose_, this);
     topBar->Add(closeBtn_, 0, wxALIGN_CENTER_VERTICAL | wxLEFT, 2);
 
-    topBarPanel_->SetSizer(topBar);
+    controlBar_->SetSizer(topBar);
 
-    // ═══ 下方主面板（系统默认色） ═══
+    // ═══ 第 3 层：内容区（系统默认色） ═══
     mainPanel_ = new wxPanel(this, wxID_ANY);
 
     auto* mainSizer = new wxBoxSizer(wxVERTICAL);
@@ -106,10 +108,11 @@ void MainFrame::buildUI_() {
 
     mainPanel_->SetSizer(mainSizer);
 
-    // 外层布局：顶栏 + 主面板
+    // 外层布局：蓝拖动栏 + 控件行 + 内容区
     auto* frameSizer = new wxBoxSizer(wxVERTICAL);
-    frameSizer->Add(topBarPanel_, 0, wxEXPAND);
-    frameSizer->Add(mainPanel_, 1, wxEXPAND);
+    frameSizer->Add(titleBar_,   0, wxEXPAND);
+    frameSizer->Add(controlBar_, 0, wxEXPAND);
+    frameSizer->Add(mainPanel_,  1, wxEXPAND);
     SetSizer(frameSizer);
     SetMinSize(wxSize(440, 150));
 
@@ -319,7 +322,7 @@ void MainFrame::onSize_(wxSizeEvent& evt) {
 void MainFrame::onPanelMouseDown_(wxMouseEvent& event) {
     dragging_ = true;
     dragStart_ = ClientToScreen(event.GetPosition());
-    topBarPanel_->CaptureMouse();
+    titleBar_->CaptureMouse();
 }
 void MainFrame::onPanelMouseMove_(wxMouseEvent& event) {
     if (!dragging_) return;
@@ -331,7 +334,7 @@ void MainFrame::onPanelMouseMove_(wxMouseEvent& event) {
 void MainFrame::onPanelMouseUp_(wxMouseEvent&) {
     if (dragging_) {
         dragging_ = false;
-        if (topBarPanel_->HasCapture()) topBarPanel_->ReleaseMouse();
+        if (titleBar_->HasCapture()) titleBar_->ReleaseMouse();
     }
 }
 void MainFrame::onGridRightClick_(wxMouseEvent& event) {
